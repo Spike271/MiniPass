@@ -1,51 +1,17 @@
 package com.minipass.feature.vault.presentation
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,14 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,10 +46,11 @@ import com.minipass.feature.vault.domain.model.VaultEntry
 import com.minipass.feature.vault.presentation.components.ChangeMasterPasswordDialog
 import com.minipass.feature.vault.presentation.components.EntryEditorDialog
 import com.minipass.feature.vault.presentation.components.VaultSettingsDialog
+import org.koin.compose.viewmodel.koinViewModel
 import java.awt.FileDialog
 import java.awt.Frame
 import java.nio.file.Path
-import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
 fun VaultScreen(
@@ -99,7 +59,7 @@ fun VaultScreen(
     viewModel: VaultViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val canvasBg, val buttonBg, val border, val divider, val focusBorder, val onPrimary, val textPrimary, val textMuted, val danger, val statusGreen, val removeIcon) = LocalMiniPassPalette.current
     val searchFocusRequester = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(false) }
@@ -116,19 +76,11 @@ fun VaultScreen(
         }
     }
 
-    val modalOpen = state.editorDraft != null ||
-        state.showPasswordGenerator ||
-        state.showSettingsDialog ||
-        state.showChangeMasterPasswordDialog ||
-        state.pendingPermanentDeleteEntry != null ||
-        state.showEmptyTrashConfirm ||
-        showPlaintextExportConfirm ||
-        showAboutDialog
+    val modalOpen = state.editorDraft != null || state.showPasswordGenerator || state.showSettingsDialog || state.showChangeMasterPasswordDialog || state.pendingPermanentDeleteEntry != null || state.showEmptyTrashConfirm || showPlaintextExportConfirm || showAboutDialog
 
     Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.windowBg)
+        modifier = Modifier.fillMaxSize()
+            .background(windowBg)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -147,41 +99,40 @@ fun VaultScreen(
                 val cmd = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
                 val selected = state.selectedEntry
                 when {
-                    cmd && keyEvent.key == Key.F -> {
+                    cmd && keyEvent.key == Key.F                                                                         -> {
                         try {
                             searchFocusRequester.requestFocus()
-                        } catch (_: Throwable) {
-                            // Ignore if search box not yet laid out.
+                        } catch (_: Throwable) { // Ignore if search box not yet laid out.
                         }
                         true
                     }
 
-                    cmd && keyEvent.key == Key.N -> {
+                    cmd && keyEvent.key == Key.N                                                                         -> {
                         viewModel.onOpenAddDialog()
                         true
                     }
 
-                    cmd && keyEvent.key == Key.L -> {
+                    cmd && keyEvent.key == Key.L                                                                         -> {
                         viewModel.onLockClicked()
                         true
                     }
 
-                    cmd && keyEvent.isShiftPressed && keyEvent.key == Key.C && !searchFocused && selected != null -> {
+                    cmd && keyEvent.isShiftPressed && keyEvent.key == Key.C && !searchFocused && selected != null        -> {
                         viewModel.onCopyUsername(selected)
                         true
                     }
 
-                    cmd && keyEvent.key == Key.C && !searchFocused && selected != null -> {
+                    cmd && keyEvent.key == Key.C && !searchFocused && selected != null                                   -> {
                         viewModel.onCopyPassword(selected)
                         true
                     }
 
-                    keyEvent.key == Key.DirectionDown -> {
+                    keyEvent.key == Key.DirectionDown                                                                    -> {
                         viewModel.onSelectAdjacentEntry(+1)
                         true
                     }
 
-                    keyEvent.key == Key.DirectionUp -> {
+                    keyEvent.key == Key.DirectionUp                                                                      -> {
                         viewModel.onSelectAdjacentEntry(-1)
                         true
                     }
@@ -193,16 +144,15 @@ fun VaultScreen(
                         true
                     }
 
-                    keyEvent.key == Key.Delete && !searchFocused && selected != null -> {
+                    keyEvent.key == Key.Delete && !searchFocused && selected != null                                     -> {
                         viewModel.onRequestRemove(selected)
                         true
                     }
 
-                    else -> false
+                    else                                                                                                 -> false
                 }
             },
-    ) {
-        // Left Navigation Sidebar
+    ) { // Left Navigation Sidebar
         VaultSidebar(
             categories = state.categories,
             selectedCategoryId = state.selectedCategoryId,
@@ -218,21 +168,21 @@ fun VaultScreen(
 
         // Vertical separator between sidebar and main content
         Box(
-            modifier = Modifier
-                .width(1.dp)
+            modifier = Modifier.width(1.dp)
                 .fillMaxHeight()
-                .background(palette.divider),
+                .background(divider),
         )
 
         // Main Workspace (Right of Sidebar)
         Column(
-            modifier = Modifier
-                .weight(1f)
+            modifier = Modifier.weight(1f)
                 .fillMaxHeight()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = 14.dp,
+                    vertical = 12.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Top Action Toolbar: + Add | Generate | Import | Export --- Search | List/Grid
+        ) { // Top Action Toolbar: + Add | Generate | Import | Export --- Search | List/Grid
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -241,29 +191,28 @@ fun VaultScreen(
                 DesktopToolbarButton(
                     text = "Add",
                     icon = MiniPassIcons.Add,
-                    iconTint = palette.onPrimary,
+                    iconTint = onPrimary,
                     isPrimary = true,
                     onClick = viewModel::onOpenAddDialog,
                 )
                 DesktopToolbarButton(
                     text = "Generate",
                     icon = MiniPassIcons.Key,
-                    iconTint = palette.textPrimary,
+                    iconTint = textPrimary,
                     onClick = viewModel::onOpenPasswordGenerator,
                 )
 
                 Box(
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
+                    modifier = Modifier.padding(horizontal = 2.dp)
                         .width(1.dp)
                         .height(22.dp)
-                        .background(palette.divider),
+                        .background(divider),
                 )
 
                 DesktopToolbarButton(
                     text = "Import",
                     icon = MiniPassIcons.Upload,
-                    iconTint = palette.textPrimary,
+                    iconTint = textPrimary,
                     onClick = {
                         chooseOpenFile("Import MiniPass JSON")?.let(viewModel::onImportPlaintextJson)
                     },
@@ -273,24 +222,38 @@ fun VaultScreen(
                     DesktopToolbarButton(
                         text = "Export",
                         icon = MiniPassIcons.Download,
-                        iconTint = palette.textPrimary,
+                        iconTint = textPrimary,
                         onClick = { showExportMenu = true },
                     )
                     DropdownMenu(
                         expanded = showExportMenu,
                         onDismissRequest = { showExportMenu = false },
-                        containerColor = palette.buttonBg,
+                        containerColor = buttonBg,
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Encrypted Backup (.mpass)", color = palette.textPrimary, fontSize = 13.sp) },
+                            text = {
+                                Text(
+                                    "Encrypted Backup (.mpass)",
+                                    color = textPrimary,
+                                    fontSize = 13.sp
+                                )
+                            },
                             onClick = {
                                 showExportMenu = false
-                                chooseSaveFile("Save Encrypted Vault Backup", "vault-backup.mpass")
-                                    ?.let(viewModel::onExportEncryptedBackup)
+                                chooseSaveFile(
+                                    "Save Encrypted Vault Backup",
+                                    "vault-backup.mpass"
+                                )?.let(viewModel::onExportEncryptedBackup)
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Plaintext JSON...", color = palette.danger, fontSize = 13.sp) },
+                            text = {
+                                Text(
+                                    "Plaintext JSON...",
+                                    color = danger,
+                                    fontSize = 13.sp
+                                )
+                            },
                             onClick = {
                                 showExportMenu = false
                                 showPlaintextExportConfirm = true
@@ -311,38 +274,41 @@ fun VaultScreen(
                         Icon(
                             imageVector = MiniPassIcons.Search,
                             contentDescription = null,
-                            tint = palette.textMuted,
+                            tint = textMuted,
                             modifier = Modifier.size(15.dp),
                         )
                     },
                     trailing = {
                         if (state.searchQuery.isNotEmpty()) {
                             Box(
-                                modifier = Modifier.size(20.dp).clickable { viewModel.onSearchQueryChanged("") },
+                                modifier = Modifier.size(20.dp)
+                                    .clickable { viewModel.onSearchQueryChanged("") },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = MiniPassIcons.Close,
                                     contentDescription = "Clear search",
-                                    tint = palette.textMuted,
+                                    tint = textMuted,
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
                         }
                     },
-                    modifier = Modifier
-                        .width(240.dp)
+                    modifier = Modifier.width(240.dp)
                         .focusRequester(searchFocusRequester)
                         .onFocusChanged { searchFocused = it.hasFocus },
                 )
 
                 // Segmented List / Grid toggle
                 Row(
-                    modifier = Modifier
-                        .height(34.dp)
+                    modifier = Modifier.height(34.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(palette.buttonBg)
-                        .border(1.dp, palette.border, RoundedCornerShape(8.dp)),
+                        .background(buttonBg)
+                        .border(
+                            1.dp,
+                            border,
+                            RoundedCornerShape(8.dp)
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ViewToggleSegment(
@@ -363,17 +329,26 @@ fun VaultScreen(
             // Contextual Trash actions bar when viewing Trash
             if (state.showingTrash) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.canvasBg, RoundedCornerShape(8.dp))
-                        .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(
+                            canvasBg,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            1.dp,
+                            border,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(
+                            horizontal = 10.dp,
+                            vertical = 6.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = "Trash (${state.trashedCount})",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -381,7 +356,7 @@ fun VaultScreen(
                     DesktopToolbarButton(
                         text = "Restore",
                         icon = MiniPassIcons.Restore,
-                        iconTint = palette.onPrimary,
+                        iconTint = onPrimary,
                         isPrimary = true,
                         enabled = state.selectedEntry != null,
                         onClick = { viewModel.onRestoreFromTrash() },
@@ -389,14 +364,14 @@ fun VaultScreen(
                     DesktopToolbarButton(
                         text = "Delete Forever",
                         icon = MiniPassIcons.Close,
-                        iconTint = palette.removeIcon,
+                        iconTint = removeIcon,
                         enabled = state.selectedEntry != null,
                         onClick = { viewModel.onRequestRemove() },
                     )
                     DesktopToolbarButton(
                         text = "Empty Trash",
                         icon = MiniPassIcons.Delete,
-                        iconTint = palette.danger,
+                        iconTint = danger,
                         enabled = state.trashedCount > 0,
                         onClick = viewModel::onRequestEmptyTrash,
                     )
@@ -405,36 +380,51 @@ fun VaultScreen(
 
             if (state.isLoading) {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = palette.focusBorder,
-                    trackColor = palette.divider,
+                    modifier = Modifier.fillMaxWidth()
+                        .height(2.dp),
+                    color = focusBorder,
+                    trackColor = divider,
                 )
             }
 
             state.errorMessage?.let { error ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.danger.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                        .border(1.dp, palette.danger.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(
+                            danger.copy(alpha = 0.14f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            1.dp,
+                            danger.copy(alpha = 0.45f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(
+                            horizontal = 12.dp,
+                            vertical = 6.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = error,
-                        color = palette.danger,
+                        color = danger,
                         fontSize = 12.5.sp,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = viewModel::onDismissError) {
-                        Text("Dismiss", color = palette.danger, fontSize = 12.sp)
+                        Text(
+                            "Dismiss",
+                            color = danger,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
 
             // Main Split Pane: Entries Table/Grid (left) + Entry Details Card (right)
             HorizontalSplitPane(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f)
+                    .fillMaxWidth(),
                 initialSplitFraction = 0.68f,
                 left = {
                     EntriesPane(
@@ -471,7 +461,10 @@ fun VaultScreen(
                         onToggleReveal = { selected?.let(viewModel::onToggleRevealPassword) },
                         onCopyHistoryPassword = { historyId ->
                             selected?.let { entry ->
-                                viewModel.onCopyHistoryPassword(entry.id, historyId)
+                                viewModel.onCopyHistoryPassword(
+                                    entry.id,
+                                    historyId
+                                )
                             }
                         },
                         modifier = Modifier.fillMaxSize(),
@@ -481,7 +474,11 @@ fun VaultScreen(
 
             // Bottom status bar
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(
+                        horizontal = 2.dp,
+                        vertical = 2.dp
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -491,14 +488,13 @@ fun VaultScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(8.dp)
+                        modifier = Modifier.size(8.dp)
                             .clip(CircleShape)
-                            .background(palette.statusGreen),
+                            .background(statusGreen),
                     )
                     Text(
                         text = state.statusMessage,
-                        color = palette.textMuted,
+                        color = textMuted,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -511,12 +507,12 @@ fun VaultScreen(
                     Icon(
                         imageVector = MiniPassIcons.Lock,
                         contentDescription = null,
-                        tint = palette.textMuted,
+                        tint = textMuted,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
                         text = "Auto-lock: ${state.autoLockTimeout.label}",
-                        color = palette.textMuted,
+                        color = textMuted,
                         fontSize = 12.sp,
                     )
                 }
@@ -578,12 +574,18 @@ fun VaultScreen(
     state.pendingPermanentDeleteEntry?.let { target ->
         AlertDialog(
             onDismissRequest = viewModel::onCancelPermanentDelete,
-            containerColor = palette.windowBg,
-            title = { Text("Delete Permanently?", color = palette.danger, fontSize = 16.sp) },
+            containerColor = windowBg,
+            title = {
+                Text(
+                    "Delete Permanently?",
+                    color = danger,
+                    fontSize = 16.sp
+                )
+            },
             text = {
                 Text(
                     text = "Permanently delete '${target.title}'? This cannot be undone.",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             },
@@ -606,12 +608,18 @@ fun VaultScreen(
     if (state.showEmptyTrashConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::onCancelEmptyTrash,
-            containerColor = palette.windowBg,
-            title = { Text("Empty Trash?", color = palette.danger, fontSize = 16.sp) },
+            containerColor = windowBg,
+            title = {
+                Text(
+                    "Empty Trash?",
+                    color = danger,
+                    fontSize = 16.sp
+                )
+            },
             text = {
                 Text(
                     text = "Permanently delete all ${state.trashedCount} item(s) in Trash? This cannot be undone.",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             },
@@ -634,12 +642,18 @@ fun VaultScreen(
     if (showPlaintextExportConfirm) {
         AlertDialog(
             onDismissRequest = { showPlaintextExportConfirm = false },
-            containerColor = palette.windowBg,
-            title = { Text("Export Unencrypted JSON?", color = palette.danger, fontSize = 15.sp) },
+            containerColor = windowBg,
+            title = {
+                Text(
+                    "Export Unencrypted JSON?",
+                    color = danger,
+                    fontSize = 15.sp
+                )
+            },
             text = {
                 Text(
                     text = "Plaintext JSON contains ALL your passwords unencrypted. Only use this for migration and securely delete the file afterwards.",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             },
@@ -649,8 +663,10 @@ fun VaultScreen(
                     isDanger = true,
                     onClick = {
                         showPlaintextExportConfirm = false
-                        chooseSaveFile("Export Unencrypted JSON", "minipass-export.json")
-                            ?.let(viewModel::onExportPlaintextJson)
+                        chooseSaveFile(
+                            "Export Unencrypted JSON",
+                            "minipass-export.json"
+                        )?.let(viewModel::onExportPlaintextJson)
                     },
                 )
             },
@@ -666,30 +682,40 @@ fun VaultScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            containerColor = palette.windowBg,
-            title = { Text("About MiniPass", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+            containerColor = windowBg,
+            title = {
+                Text(
+                    "About MiniPass",
+                    color = textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "MiniPass v2.0.0",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = "100% offline, zero-network desktop password manager built with Kotlin, Compose Multiplatform, and JDK 25.",
-                        color = palette.textMuted,
+                        color = textMuted,
                         fontSize = 12.5.sp,
                     )
                     Text(
                         text = "• Argon2id (64 MiB, 3 iterations) + AES-256-GCM\n• Ephemeral RAM secret sealing & wall-clock auto-lock\n• JDK 25 FFM concealed clipboard & DWM dark title bar",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 12.sp,
                     )
                 }
             },
             confirmButton = {
-                DesktopDialogButton(text = "OK", isPrimary = true, onClick = { showAboutDialog = false })
+                DesktopDialogButton(
+                    text = "OK",
+                    isPrimary = true,
+                    onClick = { showAboutDialog = false })
             },
         )
     }
@@ -708,39 +734,41 @@ private fun VaultSidebar(
     onOpenAbout: () -> Unit,
     onLockVault: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val sidebarBg, val divider, val primaryBg, val onPrimary, val textPrimary, val lockIcon) = LocalMiniPassPalette.current
     Column(
-        modifier = Modifier
-            .width(188.dp)
+        modifier = Modifier.width(188.dp)
             .fillMaxHeight()
-            .background(palette.sidebarBg)
-            .padding(horizontal = 10.dp, vertical = 14.dp),
-    ) {
-        // Brand Header
+            .background(sidebarBg)
+            .padding(
+                horizontal = 10.dp,
+                vertical = 14.dp
+            ),
+    ) { // Brand Header
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth()
+                .padding(
+                    horizontal = 6.dp,
+                    vertical = 4.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                modifier = Modifier
-                    .size(26.dp)
+                modifier = Modifier.size(26.dp)
                     .clip(RoundedCornerShape(7.dp))
-                    .background(palette.primaryBg),
+                    .background(primaryBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = MiniPassIcons.Lock,
                     contentDescription = null,
-                    tint = palette.onPrimary,
+                    tint = onPrimary,
                     modifier = Modifier.size(15.dp),
                 )
             }
             Text(
                 text = "MiniPass",
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -750,8 +778,7 @@ private fun VaultSidebar(
 
         // Scrollable primary navigation (All Entries, Categories, Trash)
         Column(
-            modifier = Modifier
-                .weight(1f)
+            modifier = Modifier.weight(1f)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -761,12 +788,12 @@ private fun VaultSidebar(
                 selected = !showingTrash && selectedCategoryId == null,
                 onClick = onSelectAllEntries,
             )
-            categories.forEach { cat ->
+            categories.forEach { (val id, val name) ->
                 SidebarNavItem(
-                    label = cat.name,
-                    icon = categoryIconFor(cat.name),
-                    selected = !showingTrash && selectedCategoryId == cat.id,
-                    onClick = { onSelectCategory(cat.id) },
+                    label = name,
+                    icon = categoryIconFor(name),
+                    selected = !showingTrash && selectedCategoryId == id,
+                    onClick = { onSelectCategory(id) },
                 )
             }
             SidebarNavItem(
@@ -777,7 +804,10 @@ private fun VaultSidebar(
             )
         }
 
-        HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(
+            color = divider,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SidebarNavItem(
@@ -795,7 +825,7 @@ private fun VaultSidebar(
             SidebarNavItem(
                 label = "Lock Vault",
                 icon = MiniPassIcons.Lock,
-                iconTint = palette.lockIcon,
+                iconTint = lockIcon,
                 selected = false,
                 onClick = onLockVault,
             )
@@ -811,34 +841,36 @@ private fun SidebarNavItem(
     iconTint: Color? = null,
     onClick: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val isDark, val rowHoverBg, val primaryBg, val onPrimary, val pillSelectedBg, val textPrimary, val textMuted) = LocalMiniPassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(8.dp)
 
     val bg = when {
-        selected -> palette.pillSelectedBg
-        hovered -> palette.rowHoverBg
-        else -> Color.Transparent
+        selected -> pillSelectedBg
+        hovered  -> rowHoverBg
+        else     -> Color.Transparent
     }
     val effectiveIconTint = when {
-        iconTint != null -> iconTint
-        selected && !palette.isDark -> palette.primaryBg
-        selected -> palette.onPrimary
-        else -> palette.textMuted
+        iconTint != null    -> iconTint
+        selected && !isDark -> primaryBg
+        selected            -> onPrimary
+        else                -> textMuted
     }
     val textColor = when {
-        selected && !palette.isDark -> palette.primaryBg
-        selected -> palette.onPrimary
-        else -> palette.textPrimary
+        selected && !isDark -> primaryBg
+        selected            -> onPrimary
+        else                -> textPrimary
     }
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .height(34.dp)
             .clip(shape)
-            .background(bg, shape)
+            .background(
+                bg,
+                shape
+            )
             .hoverable(interactionSource)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
@@ -862,12 +894,13 @@ private fun SidebarNavItem(
     }
 }
 
-private fun categoryIconFor(name: String): ImageVector = when (name.trim().lowercase()) {
-    "personal" -> MiniPassIcons.Person
-    "work" -> MiniPassIcons.Work
+private fun categoryIconFor(name: String): ImageVector = when (name.trim()
+    .lowercase()) {
+    "personal"           -> MiniPassIcons.Person
+    "work"               -> MiniPassIcons.Work
     "banking", "finance" -> MiniPassIcons.Banking
-    "email", "mail" -> MiniPassIcons.Mail
-    else -> MiniPassIcons.Folder
+    "email", "mail"      -> MiniPassIcons.Mail
+    else                 -> MiniPassIcons.Folder
 }
 
 @Composable
@@ -877,19 +910,18 @@ private fun ViewToggleSegment(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val primaryBg, val onPrimary, val textMuted) = LocalMiniPassPalette.current
     Box(
-        modifier = Modifier
-            .width(34.dp)
+        modifier = Modifier.width(34.dp)
             .fillMaxHeight()
-            .background(if (selected) palette.primaryBg else Color.Transparent)
+            .background(if (selected) primaryBg else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (selected) palette.onPrimary else palette.textMuted,
+            tint = if (selected) onPrimary else textMuted,
             modifier = Modifier.size(16.dp),
         )
     }
@@ -915,35 +947,42 @@ private fun EntriesPane(
     onCopyPassword: (VaultEntry) -> Unit,
     onToggleReveal: (VaultEntry) -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val canvasBg, val headerBg, val border, val divider, val onPrimary, val textPrimary, val textMuted) = LocalMiniPassPalette.current
     val cardShape = RoundedCornerShape(10.dp)
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
             .clip(cardShape)
-            .background(palette.canvasBg, cardShape)
-            .border(1.dp, palette.border, cardShape),
+            .background(
+                canvasBg,
+                cardShape
+            )
+            .border(
+                1.dp,
+                border,
+                cardShape
+            ),
     ) {
         if (!isGridView) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxWidth()
                     .height(38.dp)
-                    .background(palette.headerBg),
+                    .background(headerBg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .width(42.dp)
+                    modifier = Modifier.width(42.dp)
                         .fillMaxHeight()
                         .clickable(enabled = selectedEntryId != null) { onSelectEntry(null) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(15.dp)
-                            .border(1.2.dp, palette.border, RoundedCornerShape(3.dp)),
+                        modifier = Modifier.size(15.dp)
+                            .border(
+                                1.2.dp,
+                                border,
+                                RoundedCornerShape(3.dp)
+                            ),
                     )
                 }
                 TableHeaderCell(
@@ -977,12 +1016,13 @@ private fun EntriesPane(
                     onClick = { onSortBy(SortColumn.CATEGORY) },
                 )
             }
-            HorizontalDivider(color = palette.divider)
+            HorizontalDivider(color = divider)
         }
 
         if (entries.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize().background(palette.canvasBg),
+                modifier = Modifier.fillMaxSize()
+                    .background(canvasBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
@@ -993,27 +1033,27 @@ private fun EntriesPane(
                     Icon(
                         imageVector = MiniPassIcons.Lock,
                         contentDescription = null,
-                        tint = palette.textMuted.copy(alpha = 0.55f),
+                        tint = textMuted.copy(alpha = 0.55f),
                         modifier = Modifier.size(46.dp),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = when {
-                            showingTrash -> "Trash is empty"
+                            showingTrash        -> "Trash is empty"
                             hasAnyActiveEntries -> "No entries match your filter"
-                            else -> "Your vault is empty"
+                            else                -> "Your vault is empty"
                         },
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = when {
-                            showingTrash -> "Deleted items appear here until permanently removed."
+                            showingTrash        -> "Deleted items appear here until permanently removed."
                             hasAnyActiveEntries -> "Try clearing your search or selecting another category."
-                            else -> "Add your first entry to get started"
+                            else                -> "Add your first entry to get started"
                         },
-                        color = palette.textMuted,
+                        color = textMuted,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                     )
@@ -1022,7 +1062,7 @@ private fun EntriesPane(
                         DesktopToolbarButton(
                             text = "Add Entry",
                             icon = MiniPassIcons.Add,
-                            iconTint = palette.onPrimary,
+                            iconTint = onPrimary,
                             isPrimary = true,
                             onClick = onAddEntry,
                         )
@@ -1032,12 +1072,15 @@ private fun EntriesPane(
         } else if (isGridView) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 210.dp),
-                modifier = Modifier.fillMaxSize().background(palette.canvasBg),
+                modifier = Modifier.fillMaxSize()
+                    .background(canvasBg),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                gridItems(entries, key = { it.id }) { entry ->
+                gridItems(
+                    entries,
+                    key = { it.id }) { entry ->
                     EntryGridCard(
                         entry = entry,
                         isSelected = entry.id == selectedEntryId,
@@ -1049,11 +1092,12 @@ private fun EntriesPane(
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(palette.canvasBg),
+                modifier = Modifier.fillMaxSize()
+                    .background(canvasBg),
             ) {
-                items(entries, key = { it.id }) { entry ->
+                items(
+                    entries,
+                    key = { it.id }) { entry ->
                     EntryTableRow(
                         entry = entry,
                         isSelected = entry.id == selectedEntryId,
@@ -1072,7 +1116,6 @@ private fun EntriesPane(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryGridCard(
     entry: VaultEntry,
@@ -1081,14 +1124,20 @@ private fun EntryGridCard(
     onSelect: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val readOnlyBg, val rowSelectedBg, val border, val focusBorder, val textPrimary, val textMuted) = LocalMiniPassPalette.current
     val shape = RoundedCornerShape(8.dp)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .clip(shape)
-            .background(if (isSelected) palette.rowSelectedBg else palette.readOnlyBg, shape)
-            .border(if (isSelected) 1.5.dp else 1.dp, if (isSelected) palette.focusBorder else palette.border, shape)
+            .background(
+                if (isSelected) rowSelectedBg else readOnlyBg,
+                shape
+            )
+            .border(
+                if (isSelected) 1.5.dp else 1.dp,
+                if (isSelected) focusBorder else border,
+                shape
+            )
             .combinedClickable(
                 onClick = onSelect,
                 onDoubleClick = {
@@ -1106,12 +1155,12 @@ private fun EntryGridCard(
             Icon(
                 imageVector = categoryIconFor(entry.categoryName),
                 contentDescription = null,
-                tint = palette.focusBorder,
+                tint = focusBorder,
                 modifier = Modifier.size(15.dp),
             )
             Text(
                 text = entry.title,
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1121,14 +1170,14 @@ private fun EntryGridCard(
         }
         Text(
             text = entry.username.ifBlank { "No username" },
-            color = palette.textMuted,
+            color = textMuted,
             fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = revealedPassword ?: "••••••••",
-            color = palette.textMuted,
+            color = textMuted,
             fontSize = 13.sp,
             fontFamily = MiniPassMonoFontFamily,
             maxLines = 1,
@@ -1137,7 +1186,7 @@ private fun EntryGridCard(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TableHeaderCell(
+private fun RowScope.TableHeaderCell(
     title: String,
     weight: Float,
     sortState: Boolean?,
@@ -1145,13 +1194,12 @@ private fun androidx.compose.foundation.layout.RowScope.TableHeaderCell(
 ) {
     val palette = LocalMiniPassPalette.current
     val suffix = when (sortState) {
-        true -> " ▲"
+        true  -> " ▲"
         false -> " ▼"
-        null -> ""
+        null  -> ""
     }
     Box(
-        modifier = Modifier
-            .weight(weight)
+        modifier = Modifier.weight(weight)
             .fillMaxHeight()
             .let { mod -> if (onClick != null) mod.clickable(onClick = onClick) else mod }
             .padding(horizontal = 10.dp),
@@ -1168,7 +1216,6 @@ private fun androidx.compose.foundation.layout.RowScope.TableHeaderCell(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryTableRow(
     entry: VaultEntry,
@@ -1182,21 +1229,20 @@ private fun EntryTableRow(
     onCopyPassword: () -> Unit,
     onToggleReveal: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val canvasBg, val buttonBg, val rowHoverBg, val rowSelectedBg, val border, val divider, val primaryBg, val onPrimary, val textPrimary, val textMuted, val danger, val addIcon, val editIcon) = LocalMiniPassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     var contextMenuExpanded by remember { mutableStateOf(false) }
 
     val rowBg = when {
-        isSelected -> palette.rowSelectedBg
-        hovered -> palette.rowHoverBg
-        else -> palette.canvasBg
+        isSelected -> rowSelectedBg
+        hovered    -> rowHoverBg
+        else       -> canvasBg
     }
 
     Box {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
                 .height(36.dp)
                 .background(rowBg)
                 .hoverable(interactionSource)
@@ -1221,17 +1267,17 @@ private fun EntryTableRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.width(42.dp).fillMaxHeight(),
+                modifier = Modifier.width(42.dp)
+                    .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(15.dp)
+                    modifier = Modifier.size(15.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(if (isSelected) palette.primaryBg else palette.canvasBg)
+                        .background(if (isSelected) primaryBg else canvasBg)
                         .border(
                             width = 1.2.dp,
-                            color = if (isSelected) palette.primaryBg else palette.border,
+                            color = if (isSelected) primaryBg else border,
                             shape = RoundedCornerShape(3.dp),
                         ),
                     contentAlignment = Alignment.Center,
@@ -1240,36 +1286,54 @@ private fun EntryTableRow(
                         Icon(
                             imageVector = MiniPassIcons.Check,
                             contentDescription = null,
-                            tint = palette.onPrimary,
+                            tint = onPrimary,
                             modifier = Modifier.size(11.dp),
                         )
                     }
                 }
             }
-            TableDataCell(text = entry.title, weight = 1.05f)
-            TableDataCell(text = entry.username, weight = 1.05f)
-            TableDataCell(text = entry.url, weight = 1.05f)
+            TableDataCell(
+                text = entry.title,
+                weight = 1.05f
+            )
+            TableDataCell(
+                text = entry.username,
+                weight = 1.05f
+            )
+            TableDataCell(
+                text = entry.url,
+                weight = 1.05f
+            )
             TableDataCell(
                 text = revealedPassword ?: "********",
                 weight = 0.95f,
                 monospace = revealedPassword != null,
             )
-            TableDataCell(text = entry.categoryName, weight = 0.90f)
+            TableDataCell(
+                text = entry.categoryName,
+                weight = 0.90f
+            )
         }
 
         DropdownMenu(
             expanded = contextMenuExpanded,
             onDismissRequest = { contextMenuExpanded = false },
-            containerColor = palette.buttonBg,
+            containerColor = buttonBg,
         ) {
             if (entry.isTrashed) {
                 DropdownMenuItem(
-                    text = { Text("Restore Entry", color = palette.textPrimary, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Restore Entry",
+                            color = textPrimary,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Restore,
                             contentDescription = null,
-                            tint = palette.addIcon,
+                            tint = addIcon,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1279,12 +1343,18 @@ private fun EntryTableRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Delete Forever", color = palette.danger, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Delete Forever",
+                            color = danger,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Delete,
                             contentDescription = null,
-                            tint = palette.danger,
+                            tint = danger,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1295,12 +1365,18 @@ private fun EntryTableRow(
                 )
             } else {
                 DropdownMenuItem(
-                    text = { Text("Edit Entry", color = palette.textPrimary, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Edit Entry",
+                            color = textPrimary,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Edit,
                             contentDescription = null,
-                            tint = palette.editIcon,
+                            tint = editIcon,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1310,12 +1386,18 @@ private fun EntryTableRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Copy Username", color = palette.textPrimary, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Copy Username",
+                            color = textPrimary,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Copy,
                             contentDescription = null,
-                            tint = palette.textMuted,
+                            tint = textMuted,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1325,12 +1407,18 @@ private fun EntryTableRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Copy Password", color = palette.textPrimary, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Copy Password",
+                            color = textPrimary,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Copy,
                             contentDescription = null,
-                            tint = palette.textMuted,
+                            tint = textMuted,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1340,12 +1428,18 @@ private fun EntryTableRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Show/Hide Password", color = palette.textPrimary, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Show/Hide Password",
+                            color = textPrimary,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Visibility,
                             contentDescription = null,
-                            tint = palette.textMuted,
+                            tint = textMuted,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1355,12 +1449,18 @@ private fun EntryTableRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Move to Trash", color = palette.danger, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            "Move to Trash",
+                            color = danger,
+                            fontSize = 13.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MiniPassIcons.Delete,
                             contentDescription = null,
-                            tint = palette.danger,
+                            tint = danger,
                             modifier = Modifier.size(16.dp),
                         )
                     },
@@ -1372,19 +1472,18 @@ private fun EntryTableRow(
             }
         }
     }
-    HorizontalDivider(color = palette.divider.copy(alpha = 0.6f))
+    HorizontalDivider(color = divider.copy(alpha = 0.6f))
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TableDataCell(
+private fun RowScope.TableDataCell(
     text: String,
     weight: Float,
     monospace: Boolean = false,
 ) {
     val palette = LocalMiniPassPalette.current
     Box(
-        modifier = Modifier
-            .weight(weight)
+        modifier = Modifier.weight(weight)
             .fillMaxHeight()
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.CenterStart,
@@ -1414,17 +1513,22 @@ private fun EntryDetailsPanel(
     onCopyHistoryPassword: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val canvasBg, val readOnlyBg, val buttonBg, val border, val divider, val focusBorder, val primaryBg, val textPrimary, val textMuted, val danger) = LocalMiniPassPalette.current
     val cardShape = RoundedCornerShape(10.dp)
     val labelWidth = 68.dp
 
-    if (entry == null) {
-        // Empty "No entry selected" card matching MiniPass Vault Interface.png
+    if (entry == null) { // Empty "No entry selected" card matching MiniPass Vault Interface.png
         Box(
-            modifier = modifier
-                .clip(cardShape)
-                .background(palette.canvasBg, cardShape)
-                .border(1.dp, palette.border, cardShape)
+            modifier = modifier.clip(cardShape)
+                .background(
+                    canvasBg,
+                    cardShape
+                )
+                .border(
+                    1.dp,
+                    border,
+                    cardShape
+                )
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1432,25 +1536,42 @@ private fun EntryDetailsPanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(64.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .offset(x = (-6).dp, y = (-4).dp)
-                            .background(palette.textMuted.copy(alpha = 0.14f), RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(48.dp)
+                            .offset(
+                                x = (-6).dp,
+                                y = (-4).dp
+                            )
+                            .background(
+                                textMuted.copy(alpha = 0.14f),
+                                RoundedCornerShape(8.dp)
+                            ),
                     )
                     Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .offset(x = 4.dp, y = 4.dp)
-                            .background(palette.readOnlyBg, RoundedCornerShape(8.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(48.dp)
+                            .offset(
+                                x = 4.dp,
+                                y = 4.dp
+                            )
+                            .background(
+                                readOnlyBg,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                1.dp,
+                                border,
+                                RoundedCornerShape(8.dp)
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = MiniPassIcons.Lock,
                             contentDescription = null,
-                            tint = palette.textMuted.copy(alpha = 0.7f),
+                            tint = textMuted.copy(alpha = 0.7f),
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -1458,13 +1579,13 @@ private fun EntryDetailsPanel(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "No entry selected",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = "Select an entry from the list to view its details.",
-                    color = palette.textMuted,
+                    color = textMuted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                 )
@@ -1474,14 +1595,19 @@ private fun EntryDetailsPanel(
     }
 
     Column(
-        modifier = modifier
-            .clip(cardShape)
-            .background(palette.canvasBg, cardShape)
-            .border(1.dp, palette.border, cardShape)
+        modifier = modifier.clip(cardShape)
+            .background(
+                canvasBg,
+                cardShape
+            )
+            .border(
+                1.dp,
+                border,
+                cardShape
+            )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Card header with Edit & Trash/Restore buttons
+    ) { // Card header with Edit & Trash/Restore buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1494,12 +1620,12 @@ private fun EntryDetailsPanel(
                 Icon(
                     imageVector = MiniPassIcons.Info,
                     contentDescription = null,
-                    tint = palette.textMuted,
+                    tint = textMuted,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = "Entry Details",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -1509,32 +1635,32 @@ private fun EntryDetailsPanel(
                     SmallHeaderIconButton(
                         icon = MiniPassIcons.Restore,
                         contentDescription = "Restore",
-                        tint = palette.primaryBg,
+                        tint = primaryBg,
                         onClick = onRestore,
                     )
                     SmallHeaderIconButton(
                         icon = MiniPassIcons.Delete,
                         contentDescription = "Delete Forever",
-                        tint = palette.danger,
+                        tint = danger,
                         onClick = onTrashOrDelete,
                     )
                 } else {
                     SmallHeaderIconButton(
                         icon = MiniPassIcons.Edit,
                         contentDescription = "Edit",
-                        tint = palette.textPrimary,
+                        tint = textPrimary,
                         onClick = onEdit,
                     )
                     SmallHeaderIconButton(
                         icon = MiniPassIcons.Delete,
                         contentDescription = "Trash",
-                        tint = palette.danger,
+                        tint = danger,
                         onClick = onTrashOrDelete,
                     )
                 }
             }
         }
-        HorizontalDivider(color = palette.divider)
+        HorizontalDivider(color = divider)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1560,20 +1686,29 @@ private fun EntryDetailsPanel(
             )
         }
 
-        DetailRow(label = "Category:", labelWidth = labelWidth) {
+        DetailRow(
+            label = "Category:",
+            labelWidth = labelWidth
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxWidth()
                     .height(32.dp)
-                    .background(palette.readOnlyBg, RoundedCornerShape(6.dp))
-                    .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+                    .background(
+                        readOnlyBg,
+                        RoundedCornerShape(6.dp)
+                    )
+                    .border(
+                        1.dp,
+                        border,
+                        RoundedCornerShape(6.dp)
+                    )
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = entry.categoryName,
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1581,13 +1716,16 @@ private fun EntryDetailsPanel(
                 Icon(
                     imageVector = MiniPassIcons.ChevronDown,
                     contentDescription = null,
-                    tint = palette.textMuted,
+                    tint = textMuted,
                     modifier = Modifier.size(16.dp),
                 )
             }
         }
 
-        DetailRow(label = "URL:", labelWidth = labelWidth) {
+        DetailRow(
+            label = "URL:",
+            labelWidth = labelWidth
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1605,17 +1743,23 @@ private fun EntryDetailsPanel(
                 )
                 if (entry.url.isNotBlank()) {
                     Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(palette.buttonBg, RoundedCornerShape(6.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+                        modifier = Modifier.size(32.dp)
+                            .background(
+                                buttonBg,
+                                RoundedCornerShape(6.dp)
+                            )
+                            .border(
+                                1.dp,
+                                border,
+                                RoundedCornerShape(6.dp)
+                            )
                             .clickable(onClick = onCopyUrl),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = MiniPassIcons.Copy,
                             contentDescription = "Copy URL",
-                            tint = palette.textMuted,
+                            tint = textMuted,
                             modifier = Modifier.size(14.dp),
                         )
                     }
@@ -1623,10 +1767,13 @@ private fun EntryDetailsPanel(
             }
         }
 
-        DetailRow(label = "Created:", labelWidth = labelWidth) {
+        DetailRow(
+            label = "Created:",
+            labelWidth = labelWidth
+        ) {
             Text(
                 text = RelativeTimeFormatter.format(entry.createdAt),
-                color = palette.textMuted,
+                color = textMuted,
                 fontSize = 13.sp,
                 fontStyle = FontStyle.Italic,
                 maxLines = 1,
@@ -1634,10 +1781,13 @@ private fun EntryDetailsPanel(
             )
         }
 
-        DetailRow(label = "Updated:", labelWidth = labelWidth) {
+        DetailRow(
+            label = "Updated:",
+            labelWidth = labelWidth
+        ) {
             Text(
                 text = RelativeTimeFormatter.format(entry.updatedAt),
-                color = palette.textMuted,
+                color = textMuted,
                 fontSize = 13.sp,
                 fontStyle = FontStyle.Italic,
                 maxLines = 1,
@@ -1646,63 +1796,79 @@ private fun EntryDetailsPanel(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth()
+                .weight(1f),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = "Notes:",
-                color = palette.textMuted,
+                color = textMuted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(labelWidth).padding(top = 6.dp),
+                modifier = Modifier.width(labelWidth)
+                    .padding(top = 6.dp),
             )
             Box(
-                modifier = Modifier
-                    .weight(1f)
+                modifier = Modifier.weight(1f)
                     .fillMaxHeight()
-                    .background(palette.readOnlyBg, RoundedCornerShape(8.dp))
-                    .border(1.dp, palette.border, RoundedCornerShape(8.dp))
+                    .background(
+                        readOnlyBg,
+                        RoundedCornerShape(8.dp)
+                    )
+                    .border(
+                        1.dp,
+                        border,
+                        RoundedCornerShape(8.dp)
+                    )
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
                 Text(
                     text = entry.notes,
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             }
         }
 
         if (entry.passwordHistory.isNotEmpty()) {
-            HorizontalDivider(color = palette.divider)
+            HorizontalDivider(color = divider)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "Password History (${entry.passwordHistory.size})",
-                    color = palette.textMuted,
+                    color = textMuted,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                         .heightIn(max = 100.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    entry.passwordHistory.forEach { hist ->
+                    entry.passwordHistory.forEach { (val id, val changedAt) ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(palette.readOnlyBg, RoundedCornerShape(6.dp))
-                                .border(1.dp, palette.divider, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(
+                                    readOnlyBg,
+                                    RoundedCornerShape(6.dp)
+                                )
+                                .border(
+                                    1.dp,
+                                    divider,
+                                    RoundedCornerShape(6.dp)
+                                )
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 4.dp
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Changed ${RelativeTimeFormatter.format(hist.changedAt)}",
-                                color = palette.textMuted,
+                                text = "Changed ${RelativeTimeFormatter.format(changedAt)}",
+                                color = textMuted,
                                 fontSize = 11.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1710,10 +1876,10 @@ private fun EntryDetailsPanel(
                             )
                             Text(
                                 text = "Copy",
-                                color = palette.focusBorder,
+                                color = focusBorder,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clickable { onCopyHistoryPassword(hist.id) },
+                                modifier = Modifier.clickable { onCopyHistoryPassword(id) },
                             )
                         }
                     }
@@ -1730,14 +1896,20 @@ private fun SmallHeaderIconButton(
     tint: Color,
     onClick: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val border) = LocalMiniPassPalette.current
     val shape = RoundedCornerShape(6.dp)
     Box(
-        modifier = Modifier
-            .size(28.dp)
+        modifier = Modifier.size(28.dp)
             .clip(shape)
-            .background(palette.buttonBg, shape)
-            .border(1.dp, palette.border, shape)
+            .background(
+                buttonBg,
+                shape
+            )
+            .border(
+                1.dp,
+                border,
+                shape
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1758,28 +1930,40 @@ private fun QuickActionButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val border, val textPrimary, val textMuted) = LocalMiniPassPalette.current
     val shape = RoundedCornerShape(6.dp)
     Row(
-        modifier = modifier
-            .height(28.dp)
+        modifier = modifier.height(28.dp)
             .clip(shape)
-            .background(if (enabled) palette.buttonBg else palette.buttonBg.copy(alpha = 0.5f), shape)
-            .border(1.dp, palette.border, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(
+                if (enabled) buttonBg else buttonBg.copy(alpha = 0.5f),
+                shape
+            )
+            .border(
+                1.dp,
+                border,
+                shape
+            )
+            .clickable(
+                enabled = enabled,
+                onClick = onClick
+            )
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(
+            4.dp,
+            Alignment.CenterHorizontally
+        ),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (enabled) palette.textPrimary else palette.textMuted,
+            tint = if (enabled) textPrimary else textMuted,
             modifier = Modifier.size(13.dp),
         )
         Text(
             text = text,
-            color = if (enabled) palette.textPrimary else palette.textMuted,
+            color = if (enabled) textPrimary else textMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -1814,18 +1998,32 @@ private fun DetailRow(
 }
 
 private fun chooseSaveFile(title: String, defaultFileName: String): Path? {
-    val dialog = FileDialog(null as Frame?, title, FileDialog.SAVE)
+    val dialog = FileDialog(
+        null as Frame?,
+        title,
+        FileDialog.SAVE
+    )
     dialog.file = defaultFileName
     dialog.isVisible = true
     val dir = dialog.directory ?: return null
     val file = dialog.file ?: return null
-    return Path.of(dir, file)
+    return Path.of(
+        dir,
+        file
+    )
 }
 
 private fun chooseOpenFile(title: String): Path? {
-    val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD)
+    val dialog = FileDialog(
+        null as Frame?,
+        title,
+        FileDialog.LOAD
+    )
     dialog.isVisible = true
     val dir = dialog.directory ?: return null
     val file = dialog.file ?: return null
-    return Path.of(dir, file)
+    return Path.of(
+        dir,
+        file
+    )
 }

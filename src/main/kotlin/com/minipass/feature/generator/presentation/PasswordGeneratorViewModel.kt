@@ -24,13 +24,13 @@ data class PasswordGeneratorUiState(
 )
 
 sealed interface PasswordGeneratorEvent {
-    data class CopiedAndClosed(val message: String) : PasswordGeneratorEvent
+    data class CopiedAndClosed(val message: String): PasswordGeneratorEvent
 }
 
 class PasswordGeneratorViewModel(
     private val cryptoEngine: CryptoEngine,
     private val clipboardController: ClipboardController,
-) : ViewModel() {
+): ViewModel() {
     private val _uiState = MutableStateFlow(buildState(PasswordOptions()))
     val uiState: StateFlow<PasswordGeneratorUiState> = _uiState.asStateFlow()
 
@@ -38,7 +38,14 @@ class PasswordGeneratorViewModel(
     val events = _events.receiveAsFlow()
 
     fun onLengthChanged(length: Int) {
-        updateOptions(_uiState.value.options.copy(length = length.coerceIn(8, 64)))
+        updateOptions(
+            _uiState.value.options.copy(
+                length = length.coerceIn(
+                    8,
+                    64
+                )
+            )
+        )
     }
 
     fun onUppercaseChanged(enabled: Boolean) {
@@ -80,11 +87,7 @@ class PasswordGeneratorViewModel(
     }
 
     private fun updateOptions(candidate: PasswordOptions) {
-        val safe = if (!candidate.includeUppercase &&
-            !candidate.includeLowercase &&
-            !candidate.includeDigits &&
-            !candidate.includeSymbols
-        ) {
+        val safe = if (!candidate.includeUppercase && !candidate.includeLowercase && !candidate.includeDigits && !candidate.includeSymbols) {
             candidate.copy(includeLowercase = true)
         } else {
             candidate
@@ -92,10 +95,9 @@ class PasswordGeneratorViewModel(
         _uiState.value = buildState(safe)
     }
 
-    private fun buildState(options: PasswordOptions): PasswordGeneratorUiState =
-        PasswordGeneratorUiState(
-            options = options,
-            generatedPassword = cryptoEngine.generatePassword(options),
-            strength = cryptoEngine.evaluateStrength(options),
-        )
+    private fun buildState(options: PasswordOptions): PasswordGeneratorUiState = PasswordGeneratorUiState(
+        options = options,
+        generatedPassword = cryptoEngine.generatePassword(options),
+        strength = cryptoEngine.evaluateStrength(options),
+    )
 }

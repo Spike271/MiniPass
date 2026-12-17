@@ -1,6 +1,10 @@
-target/
+.gradle/
 build/
-!**/src/main/**/target/
+**/build/
+local.properties
+*.iml
+*.jks
+*.keystore!**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
 
@@ -9,15 +13,6 @@ build/
 *.iws
 *.iml
 *.ipr
-
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
 
 .mvn
 

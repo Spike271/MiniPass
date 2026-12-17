@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopClipboardController(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -34,7 +35,7 @@ class DesktopClipboardController(
             clipboard.writeText(value, concealed = concealed)
 
             clearJob = scope.launch {
-                delay(clearAfterMillis)
+                delay(clearAfterMillis.milliseconds)
                 val cleared = clearIfTokenMatches(expectedToken = token, expectedHash = hash)
                 if (cleared) {
                     onCleared()

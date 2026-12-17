@@ -26,7 +26,8 @@ private data class SettingsPayload(
 )
 
 class SettingsDataStore(
-    private val settingsFile: Path = AppPaths.configDir().resolve("settings.json"),
+    private val settingsFile: Path = AppPaths.configDir()
+        .resolve("settings.json"),
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -71,7 +72,10 @@ class SettingsDataStore(
     private fun loadInitial(): SettingsPayload {
         if (!Files.isRegularFile(settingsFile)) return SettingsPayload()
         return try {
-            val raw = Files.readString(settingsFile, StandardCharsets.UTF_8)
+            val raw = Files.readString(
+                settingsFile,
+                StandardCharsets.UTF_8
+            )
             json.decodeFromString<SettingsPayload>(raw)
         } catch (_: Throwable) {
             SettingsPayload()
@@ -81,13 +85,29 @@ class SettingsDataStore(
     private fun writeAtomic(payload: SettingsPayload) {
         settingsFile.parent?.let(AppPaths::ensureOwnerOnlyDir)
         val tmp = settingsFile.resolveSibling("${settingsFile.fileName}.tmp")
-        val text = json.encodeToString(SettingsPayload.serializer(), payload)
-        Files.writeString(tmp, text, StandardCharsets.UTF_8)
+        val text = json.encodeToString(
+            SettingsPayload.serializer(),
+            payload
+        )
+        Files.writeString(
+            tmp,
+            text,
+            StandardCharsets.UTF_8
+        )
         AppPaths.applyOwnerOnlyFilePermissions(tmp)
         try {
-            Files.move(tmp, settingsFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(
+                tmp,
+                settingsFile,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
         } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(tmp, settingsFile, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(
+                tmp,
+                settingsFile,
+                StandardCopyOption.REPLACE_EXISTING
+            )
         }
         AppPaths.applyOwnerOnlyFilePermissions(settingsFile)
     }

@@ -46,9 +46,7 @@ data class PasswordOptions(
 )
 
 enum class PasswordStrengthLevel(val label: String) {
-    WEAK("Weak"),
-    GOOD("Good"),
-    EXCELLENT("Excellent"),
+    WEAK("Weak"), GOOD("Good"), EXCELLENT("Excellent"),
 }
 
 data class PasswordStrength(
@@ -58,14 +56,24 @@ data class PasswordStrength(
 )
 
 enum class ThemePreference(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark"),
+    SYSTEM("System"), LIGHT("Light"), DARK("Dark"),
 }
 
 enum class AutoLockTimeout(val label: String, val millis: Long?) {
-    ONE_MINUTE("1 min", 60_000L),
-    FIVE_MINUTES("5 min", 5 * 60_000L),
-    FIFTEEN_MINUTES("15 min", 15 * 60_000L),
-    NEVER("Never", null),
+    ONE_MINUTE(
+        "1 min",
+        60_000L
+    ),
+    FIVE_MINUTES(
+        "5 min",
+        5 * 60_000L
+    ),
+    FIFTEEN_MINUTES(
+        "15 min",
+        15 * 60_000L
+    ),
+    NEVER(
+        "Never",
+        null
+    ),
 }

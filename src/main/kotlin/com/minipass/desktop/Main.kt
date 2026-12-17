@@ -59,8 +59,8 @@ fun main(args: Array<String>) {
     }
 
     val instanceLock = when (val acquired = SingleInstanceLock.tryAcquireOrFocusExisting()) {
-        is InstanceAcquireResult.Acquired -> acquired.lock
-        InstanceAcquireResult.FocusedExistingInstance -> return
+        is InstanceAcquireResult.Acquired               -> acquired.lock
+        InstanceAcquireResult.FocusedExistingInstance   -> return
         InstanceAcquireResult.AlreadyRunningUnreachable -> {
             showAlreadyRunningFallbackWindow()
             return
@@ -87,34 +87,45 @@ fun main(args: Array<String>) {
     }
 
     application {
-        val vaultRepository = remember { GlobalContext.get().get<VaultRepository>() }
-        val settingsRepository = remember { GlobalContext.get().get<SettingsRepository>() }
-        val clipboardController = remember { GlobalContext.get().get<ClipboardController>() }
+        val vaultRepository = remember {
+            GlobalContext.get()
+                .get<VaultRepository>()
+        }
+        val settingsRepository = remember {
+            GlobalContext.get()
+                .get<SettingsRepository>()
+        }
+        val clipboardController = remember {
+            GlobalContext.get()
+                .get<ClipboardController>()
+        }
         val isUnlocked by vaultRepository.isUnlocked.collectAsState()
-        val closeToTray by settingsRepository
-            .observeCloseToTray()
+        val closeToTray by settingsRepository.observeCloseToTray()
             .collectAsState(initial = true)
         val traySupported = remember { SystemTray.isSupported() }
         var isMainWindowVisible by remember { mutableStateOf(true) }
-        val themePreference by settingsRepository
-            .observeTheme()
+        val themePreference by settingsRepository.observeTheme()
             .collectAsState(initial = ThemePreference.SYSTEM)
         val systemDark = isSystemInDarkTheme()
         val isDarkTheme = when (themePreference) {
             ThemePreference.SYSTEM -> systemDark
-            ThemePreference.LIGHT -> false
-            ThemePreference.DARK -> true
+            ThemePreference.LIGHT  -> false
+            ThemePreference.DARK   -> true
         }
         val appIcon = painterResource(Res.drawable.logo)
         val isCreateMode = remember(isUnlocked) { !vaultRepository.vaultExists() }
 
-        remember(clipboardController, instanceLock) {
-            Runtime.getRuntime().addShutdownHook(
-                Thread {
-                    clipboardController.clearIfOwned()
-                    instanceLock.close()
-                },
-            )
+        remember(
+            clipboardController,
+            instanceLock
+        ) {
+            Runtime.getRuntime()
+                .addShutdownHook(
+                    Thread {
+                        clipboardController.clearIfOwned()
+                        instanceLock.close()
+                    },
+                )
             true
         }
 
@@ -128,7 +139,8 @@ fun main(args: Array<String>) {
         val restoreMainWindow: () -> Unit = {
             isMainWindowVisible = true
             bringWindowToFront(activeWindowRef.get())
-            focusAutoLockCheckRef.get()?.invoke()
+            focusAutoLockCheckRef.get()
+                ?.invoke()
         }
 
         LaunchedEffect(isUnlocked) {
@@ -148,7 +160,10 @@ fun main(args: Array<String>) {
                 tooltip = "MiniPass (Unlocked)",
                 onAction = restoreMainWindow,
             ) {
-                Item("Open MiniPass", onClick = restoreMainWindow)
+                Item(
+                    "Open MiniPass",
+                    onClick = restoreMainWindow
+                )
                 Item(
                     "Lock Vault",
                     onClick = {
@@ -158,7 +173,10 @@ fun main(args: Array<String>) {
                     },
                 )
                 Separator()
-                Item("Quit MiniPass", onClick = closeApp)
+                Item(
+                    "Quit MiniPass",
+                    onClick = closeApp
+                )
             }
         }
 
@@ -178,10 +196,23 @@ fun main(args: Array<String>) {
             ) {
                 DisposableEffect(window) {
                     activeWindowRef.set(window)
-                    onDispose { activeWindowRef.compareAndSet(window, null) }
+                    onDispose {
+                        activeWindowRef.compareAndSet(
+                            window,
+                            null
+                        )
+                    }
                 }
-                LaunchedEffect(window, isDarkTheme, unlockTitle) {
-                    NativeWindowTheme.applyTitleBarTheme(window, isDarkTheme, unlockTitle)
+                LaunchedEffect(
+                    window,
+                    isDarkTheme,
+                    unlockTitle
+                ) {
+                    NativeWindowTheme.applyTitleBarTheme(
+                        window,
+                        isDarkTheme,
+                        unlockTitle
+                    )
                 }
                 MiniPassTheme(themePreference = themePreference) {
                     UnlockScreen(onCancel = closeApp)
@@ -198,7 +229,8 @@ fun main(args: Array<String>) {
                 visible = isMainWindowVisible,
                 onCloseRequest = {
                     if (closeToTray && traySupported) {
-                        trayHideHandlerRef.get()?.invoke()
+                        trayHideHandlerRef.get()
+                            ?.invoke()
                         isMainWindowVisible = false
                     } else {
                         closeApp()
@@ -210,9 +242,10 @@ fun main(args: Array<String>) {
             ) {
                 DisposableEffect(window) {
                     activeWindowRef.set(window)
-                    val focusListener = object : WindowFocusListener {
+                    val focusListener = object: WindowFocusListener {
                         override fun windowGainedFocus(e: WindowEvent?) {
-                            focusAutoLockCheckRef.get()?.invoke()
+                            focusAutoLockCheckRef.get()
+                                ?.invoke()
                         }
 
                         override fun windowLostFocus(e: WindowEvent?) = Unit
@@ -220,12 +253,23 @@ fun main(args: Array<String>) {
                     window.addWindowFocusListener(focusListener)
                     onDispose {
                         window.removeWindowFocusListener(focusListener)
-                        activeWindowRef.compareAndSet(window, null)
+                        activeWindowRef.compareAndSet(
+                            window,
+                            null
+                        )
                     }
                 }
-                LaunchedEffect(window, isDarkTheme, isMainWindowVisible) {
+                LaunchedEffect(
+                    window,
+                    isDarkTheme,
+                    isMainWindowVisible
+                ) {
                     if (isMainWindowVisible) {
-                        NativeWindowTheme.applyTitleBarTheme(window, isDarkTheme, mainTitle)
+                        NativeWindowTheme.applyTitleBarTheme(
+                            window,
+                            isDarkTheme,
+                            mainTitle
+                        )
                     }
                 }
                 MiniPassTheme(themePreference = themePreference) {
@@ -254,8 +298,7 @@ private fun bringWindowToFront(window: java.awt.Window?) {
         if (!wasAlwaysOnTop) {
             try {
                 window.isAlwaysOnTop = true
-            } catch (_: Throwable) {
-                // Ignore if platform restricts always-on-top.
+            } catch (_: Throwable) { // Ignore if platform restricts always-on-top.
             }
         }
         window.toFront()
@@ -263,8 +306,7 @@ private fun bringWindowToFront(window: java.awt.Window?) {
         if (!wasAlwaysOnTop) {
             try {
                 window.isAlwaysOnTop = false
-            } catch (_: Throwable) {
-                // Ignore if platform restricts always-on-top.
+            } catch (_: Throwable) { // Ignore if platform restricts always-on-top.
             }
         }
     }
@@ -285,24 +327,23 @@ private fun showAlreadyRunningFallbackWindow() {
             icon = appIcon,
         ) {
             MiniPassTheme(themePreference = ThemePreference.SYSTEM) {
-                val palette = LocalMiniPassPalette.current
+                (val windowBg, val textPrimary, val textMuted) = LocalMiniPassPalette.current
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.windowBg)
+                    modifier = Modifier.fillMaxSize()
+                        .background(windowBg)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = "MiniPass is already running",
-                            color = palette.textPrimary,
+                            color = textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = "Switch to the existing MiniPass window to access your vault.",
-                            color = palette.textMuted,
+                            color = textMuted,
                             fontSize = 12.5.sp,
                         )
                     }
@@ -310,7 +351,11 @@ private fun showAlreadyRunningFallbackWindow() {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        DesktopDialogButton(text = "OK", isPrimary = true, onClick = ::exitApplication)
+                        DesktopDialogButton(
+                            text = "OK",
+                            isPrimary = true,
+                            onClick = ::exitApplication
+                        )
                     }
                 }
             }
@@ -320,14 +365,29 @@ private fun showAlreadyRunningFallbackWindow() {
 
 private fun runSmokeTest() {
     val engine = com.minipass.core.security.JvmCryptoEngine(
-        defaultArgon2Params = com.minipass.core.security.Argon2Params(memoryKiB = 4096, iterations = 1, parallelism = 1),
+        defaultArgon2Params = com.minipass.core.security.Argon2Params(
+            memoryKiB = 4096,
+            iterations = 1,
+            parallelism = 1
+        ),
     )
     val codec = com.minipass.core.security.VaultFileCodec(engine)
     val salt = engine.randomBytes(com.minipass.core.security.JvmCryptoEngine.SALT_LEN)
-    val key = engine.deriveKeyArgon2id("SmokeTest#2026".toCharArray(), salt)
+    val key = engine.deriveKeyArgon2id(
+        "SmokeTest#2026".toCharArray(),
+        salt
+    )
     val payload = "{\"ok\":true}".toByteArray()
-    val sealed = codec.encryptWithDerivedKey(payload, key, salt, engine.defaultArgon2Params)
-    val opened = codec.decryptWithDerivedKey(sealed, key)
+    val sealed = codec.encryptWithDerivedKey(
+        payload,
+        key,
+        salt,
+        engine.defaultArgon2Params
+    )
+    val opened = codec.decryptWithDerivedKey(
+        sealed,
+        key
+    )
     require(opened.payloadBytes.contentEquals(payload)) { "Smoke test roundtrip failed." }
     com.minipass.core.platform.PlatformClipboardFactory.create()
     println("MiniPass v2.0 smoke test passed (JDK ${System.getProperty("java.version")}).")

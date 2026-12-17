@@ -72,12 +72,12 @@ class VaultSession {
 
     suspend fun <T> withKeyMaterial(block: suspend (SessionKeyMaterial) -> T): T? {
         val copy = mutex.withLock {
-            val current = keyMaterial ?: return null
+            (val vaultKey, val salt, val argon2Params, val ephemeralRamKey) = keyMaterial ?: return null
             SessionKeyMaterial(
-                vaultKey = current.vaultKey.copyOf(),
-                salt = current.salt.copyOf(),
-                argon2Params = current.argon2Params,
-                ephemeralRamKey = current.ephemeralRamKey.copyOf(),
+                vaultKey = vaultKey.copyOf(),
+                salt = salt.copyOf(),
+                argon2Params = argon2Params,
+                ephemeralRamKey = ephemeralRamKey.copyOf(),
             )
         }
         return try {

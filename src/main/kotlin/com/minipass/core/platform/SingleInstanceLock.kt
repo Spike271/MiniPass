@@ -23,7 +23,7 @@ sealed interface InstanceAcquireResult {
 
 /**
  * Enforces a single MiniPass instance per OS user via an OS kernel [FileLock], and listens on a
- * local Unix domain socket (JDK 25 `StandardProtocolFamily.UNIX`, zero TCP ports / zero native JARs)
+ * local Unix domain socket
  * so a second launch brings the running window to the front and exits silently.
  */
 class SingleInstanceLock private constructor(

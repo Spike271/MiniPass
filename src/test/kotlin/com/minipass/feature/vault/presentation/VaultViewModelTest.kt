@@ -33,6 +33,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VaultViewModelTest {
@@ -76,7 +77,7 @@ class VaultViewModelTest {
         runCurrent()
         assertEquals("bank-pass-1", viewModel.uiState.value.revealedPasswords[bankEntry.id])
 
-        advanceTimeBy(VaultViewModel.REVEAL_AUTO_HIDE_MILLIS)
+        advanceTimeBy(VaultViewModel.REVEAL_AUTO_HIDE_MILLIS.milliseconds)
         runCurrent()
         assertNull(viewModel.uiState.value.revealedPasswords[bankEntry.id])
 
@@ -127,7 +128,7 @@ class VaultViewModelTest {
         assertEquals(0, repo.lockCalls)
 
         // Simulate laptop sleep: wall clock jumps 2 hours even without coroutine delay advancing!
-        fakeClock.now = fakeClock.now + 120.minutes
+        fakeClock.now += 120.minutes
         assertTrue(viewModel.checkAutoLockNow())
         runCurrent()
         assertTrue(repo.lockCalls >= 1)

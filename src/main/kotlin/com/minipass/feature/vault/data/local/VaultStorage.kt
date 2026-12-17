@@ -2,7 +2,7 @@ package com.minipass.feature.vault.data.local
 
 import java.nio.file.Path
 
-class VaultExternalModificationException(message: String) : Exception(message)
+class VaultExternalModificationException(message: String): Exception(message)
 
 interface VaultStorage {
     val vaultPath: Path

@@ -1,13 +1,13 @@
 [versions]
 androidx-lifecycle = "2.11.0"
-bouncycastle = "1.80"
+bouncycastle = "1.87"
 compose-material3 = "1.13.0"
 compose-multiplatform = "1.13.0"
 koin-bom = "4.2.2"
 kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
-kotlinx-serialization = "1.8.1"
+kotlinx-serialization = "1.12.0"
 
 [libraries]
 androidx-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }

@@ -15,13 +15,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 data class UnlockUiState(
     val isCreateMode: Boolean = false,
     val vaultPathDisplay: String = "",
     val password: String = "",
     val confirmPassword: String = "",
-    val passwordStrength: PasswordStrength = PasswordStrength(0, PasswordStrengthLevel.WEAK, 0),
+    val passwordStrength: PasswordStrength = PasswordStrength(
+        0,
+        PasswordStrengthLevel.WEAK,
+        0
+    ),
     val isPasswordVisible: Boolean = false,
     val isSubmitting: Boolean = false,
     val lockoutRemainingSeconds: Int = 0,
@@ -35,7 +40,7 @@ data class UnlockUiState(
 class UnlockViewModel(
     private val vaultRepository: VaultRepository,
     private val cryptoEngine: CryptoEngine,
-) : ViewModel() {
+): ViewModel() {
     private val _uiState = MutableStateFlow(
         UnlockUiState(
             isCreateMode = !vaultRepository.vaultExists(),
@@ -72,7 +77,12 @@ class UnlockViewModel(
     }
 
     fun onConfirmPasswordChanged(value: String) {
-        _uiState.update { it.copy(confirmPassword = value, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                confirmPassword = value,
+                errorMessage = null
+            )
+        }
     }
 
     fun onClearPassword() {
@@ -80,7 +90,11 @@ class UnlockViewModel(
             it.copy(
                 password = "",
                 confirmPassword = "",
-                passwordStrength = PasswordStrength(0, PasswordStrengthLevel.WEAK, 0),
+                passwordStrength = PasswordStrength(
+                    0,
+                    PasswordStrengthLevel.WEAK,
+                    0
+                ),
                 errorMessage = null,
             )
         }
@@ -101,29 +115,30 @@ class UnlockViewModel(
                     isCorruptedError = false,
                 )
             }
-            vaultRepository.restoreEncryptedBackup(source).fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(
-                            isCreateMode = false,
-                            isSubmitting = false,
-                            password = "",
-                            confirmPassword = "",
-                            errorMessage = null,
-                            infoMessage = "Backup restored from ${source.fileName}. Enter its master password to unlock.",
-                            isCorruptedError = false,
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            errorMessage = error.message ?: "Selected file is not a valid MiniPass backup.",
-                        )
-                    }
-                },
-            )
+            vaultRepository.restoreEncryptedBackup(source)
+                .fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                isCreateMode = false,
+                                isSubmitting = false,
+                                password = "",
+                                confirmPassword = "",
+                                errorMessage = null,
+                                infoMessage = "Backup restored from ${source.fileName}. Enter its master password to unlock.",
+                                isCorruptedError = false,
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = error.message ?: "Selected file is not a valid MiniPass backup.",
+                            )
+                        }
+                    },
+                )
         }
     }
 
@@ -167,25 +182,26 @@ class UnlockViewModel(
 
         viewModelScope.launch {
             try {
-                vaultRepository.createVault(chars).fold(
-                    onSuccess = {
-                        _uiState.update {
-                            it.copy(
-                                isCreateMode = false,
-                                isSubmitting = false,
-                                errorMessage = null,
-                            )
-                        }
-                    },
-                    onFailure = { error ->
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                errorMessage = error.message ?: "Failed to create vault.",
-                            )
-                        }
-                    },
-                )
+                vaultRepository.createVault(chars)
+                    .fold(
+                        onSuccess = {
+                            _uiState.update {
+                                it.copy(
+                                    isCreateMode = false,
+                                    isSubmitting = false,
+                                    errorMessage = null,
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _uiState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    errorMessage = error.message ?: "Failed to create vault.",
+                                )
+                            }
+                        },
+                    )
             } finally {
                 chars.fill('\u0000')
             }
@@ -212,7 +228,7 @@ class UnlockViewModel(
         viewModelScope.launch {
             try {
                 when (val result = vaultRepository.unlock(chars)) {
-                    UnlockResult.Success -> {
+                    UnlockResult.Success           -> {
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -223,7 +239,7 @@ class UnlockViewModel(
                         }
                     }
 
-                    is UnlockResult.WrongPassword -> {
+                    is UnlockResult.WrongPassword  -> {
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -235,7 +251,7 @@ class UnlockViewModel(
                         }
                     }
 
-                    UnlockResult.VaultNotFound -> {
+                    UnlockResult.VaultNotFound     -> {
                         _uiState.update {
                             it.copy(
                                 isCreateMode = true,
@@ -255,7 +271,7 @@ class UnlockViewModel(
                         }
                     }
 
-                    is UnlockResult.IoError -> {
+                    is UnlockResult.IoError        -> {
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -276,7 +292,7 @@ class UnlockViewModel(
             var remaining = seconds
             while (remaining > 0) {
                 _uiState.update { it.copy(lockoutRemainingSeconds = remaining) }
-                delay(1_000L)
+                delay(1_000L.milliseconds)
                 remaining--
             }
             _uiState.update { it.copy(lockoutRemainingSeconds = 0) }

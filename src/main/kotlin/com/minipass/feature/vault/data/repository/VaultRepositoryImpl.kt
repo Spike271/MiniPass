@@ -1,32 +1,14 @@
 package com.minipass.feature.vault.data.repository
 
 import com.minipass.core.platform.AppPaths
-import com.minipass.core.security.Argon2Params
-import com.minipass.core.security.CryptoEngine
-import com.minipass.core.security.JvmCryptoEngine
-import com.minipass.core.security.SessionKeyMaterial
-import com.minipass.core.security.VaultAuthenticationException
-import com.minipass.core.security.VaultFileCodec
-import com.minipass.core.security.VaultFormatException
-import com.minipass.core.security.VaultSession
-import com.minipass.feature.vault.data.local.CategoryRecord
-import com.minipass.feature.vault.data.local.EntryRecord
-import com.minipass.feature.vault.data.local.PasswordHistoryRecord
-import com.minipass.feature.vault.data.local.VaultDocument
-import com.minipass.feature.vault.data.local.VaultExportPayload
-import com.minipass.feature.vault.data.local.VaultStorage
+import com.minipass.core.security.*
+import com.minipass.feature.vault.data.local.*
 import com.minipass.feature.vault.domain.model.Category
 import com.minipass.feature.vault.domain.model.EntryDraft
 import com.minipass.feature.vault.domain.model.PasswordHistoryItem
 import com.minipass.feature.vault.domain.model.VaultEntry
 import com.minipass.feature.vault.domain.repository.UnlockResult
 import com.minipass.feature.vault.domain.repository.VaultRepository
-import java.io.IOException
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.UUID
-import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +20,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.*
+import kotlin.time.Clock
 
 class VaultRepositoryImpl(
     private val storage: VaultStorage,
@@ -45,7 +33,7 @@ class VaultRepositoryImpl(
     private val codec: VaultFileCodec,
     private val session: VaultSession,
     private val clock: Clock = Clock.System,
-) : VaultRepository {
+): VaultRepository {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -84,18 +72,36 @@ class VaultRepositoryImpl(
             var vaultKey: ByteArray? = null
             try {
                 val derived = withContext(Dispatchers.Default) {
-                    crypto.deriveKeyArgon2id(copy, salt, params)
+                    crypto.deriveKeyArgon2id(
+                        copy,
+                        salt,
+                        params
+                    )
                 }
                 vaultKey = derived
                 val initialDoc = VaultDocument()
-                val rawBytes = serializeAndEncrypt(initialDoc, derived, salt, params)
+                val rawBytes = serializeAndEncrypt(
+                    initialDoc,
+                    derived,
+                    salt,
+                    params
+                )
                 val sha = storage.writeAtomic(
                     bytes = rawBytes,
                     expectedPreviousSha256 = null,
                     createBackup = false,
                 )
-                session.unlock(derived, salt, params, ramKey)
-                loadDocumentIntoMemory(initialDoc, ramKey, sha)
+                session.unlock(
+                    derived,
+                    salt,
+                    params,
+                    ramKey
+                )
+                loadDocumentIntoMemory(
+                    initialDoc,
+                    ramKey,
+                    sha
+                )
             } finally {
                 copy.fill('\u0000')
                 vaultKey?.fill(0)
@@ -105,8 +111,7 @@ class VaultRepositoryImpl(
     }
 
     override suspend fun restoreEncryptedBackup(source: Path): Result<Unit> = runCatching {
-        val candidateBytes = storage.readExternalRaw(source)
-        // Validate MPASS header before overwriting the active vault file.
+        val candidateBytes = storage.readExternalRaw(source) // Validate MPASS header before overwriting the active vault file.
         codec.parseHeader(candidateBytes)
         writeMutex.withLock {
             clearInMemoryState()
@@ -127,27 +132,49 @@ class VaultRepositoryImpl(
         return try {
             val rawFileBytes = storage.readRaw()
             val fileSha = crypto.sha256(rawFileBytes)
-            val header = codec.parseHeader(rawFileBytes)
+            (val argon2Params, val salt) = codec.parseHeader(rawFileBytes)
 
             val derived = withContext(Dispatchers.Default) {
-                crypto.deriveKeyArgon2id(copy, header.salt, header.argon2Params)
+                crypto.deriveKeyArgon2id(
+                    copy,
+                    salt,
+                    argon2Params
+                )
             }
             derivedKey = derived
             val decrypted = withContext(Dispatchers.Default) {
-                codec.decryptWithDerivedKey(rawFileBytes, derived)
+                codec.decryptWithDerivedKey(
+                    rawFileBytes,
+                    derived
+                )
             }
             val doc = try {
-                val payloadText = String(decrypted.payloadBytes, StandardCharsets.UTF_8)
+                val payloadText = String(
+                    decrypted.payloadBytes,
+                    StandardCharsets.UTF_8
+                )
                 json.decodeFromString<VaultDocument>(payloadText)
             } catch (e: Exception) {
-                throw VaultFormatException("Vault payload JSON is corrupted.", e)
+                throw VaultFormatException(
+                    "Vault payload JSON is corrupted.",
+                    e
+                )
             } finally {
                 decrypted.payloadBytes.fill(0)
             }
 
             writeMutex.withLock {
-                session.unlock(derived, header.salt, header.argon2Params, ramKey)
-                loadDocumentIntoMemory(doc, ramKey, fileSha)
+                session.unlock(
+                    derived,
+                    salt,
+                    argon2Params,
+                    ramKey
+                )
+                loadDocumentIntoMemory(
+                    doc,
+                    ramKey,
+                    fileSha
+                )
             }
             UnlockResult.Success
         } catch (ce: CancellationException) {
@@ -188,30 +215,50 @@ class VaultRepositoryImpl(
             var candidateOldKey: ByteArray? = null
             var newVaultKey: ByteArray? = null
             try {
-                session.withKeyMaterial { keys ->
+                session.withKeyMaterial { (val vaultKey, val salt, val argon2Params, val ephemeralRamKey) ->
                     val oldKey = withContext(Dispatchers.Default) {
-                        crypto.deriveKeyArgon2id(currentCopy, keys.salt, keys.argon2Params)
+                        crypto.deriveKeyArgon2id(
+                            currentCopy,
+                            salt,
+                            argon2Params
+                        )
                     }
                     candidateOldKey = oldKey
-                    if (!constantTimeEquals(oldKey, keys.vaultKey)) {
+                    if (!constantTimeEquals(
+                            oldKey,
+                            vaultKey
+                        )) {
                         error("Current master password is incorrect.")
                     }
 
                     val newSalt = crypto.randomBytes(JvmCryptoEngine.SALT_LEN)
                     val newParams = crypto.defaultArgon2Params
                     val derivedNewKey = withContext(Dispatchers.Default) {
-                        crypto.deriveKeyArgon2id(newCopy, newSalt, newParams)
+                        crypto.deriveKeyArgon2id(
+                            newCopy,
+                            newSalt,
+                            newParams
+                        )
                     }
                     newVaultKey = derivedNewKey
 
-                    val doc = buildDocumentFromMemory(keys.ephemeralRamKey)
-                    val encryptedBytes = serializeAndEncrypt(doc, derivedNewKey, newSalt, newParams)
+                    val doc = buildDocumentFromMemory(ephemeralRamKey)
+                    val encryptedBytes = serializeAndEncrypt(
+                        doc,
+                        derivedNewKey,
+                        newSalt,
+                        newParams
+                    )
                     lastKnownFileSha256 = storage.writeAtomic(
                         bytes = encryptedBytes,
                         expectedPreviousSha256 = lastKnownFileSha256,
                         createBackup = true,
                     )
-                    session.rotateVaultKey(derivedNewKey, newSalt, newParams)
+                    session.rotateVaultKey(
+                        derivedNewKey,
+                        newSalt,
+                        newParams
+                    )
                 } ?: error("Vault is locked.")
             } finally {
                 currentCopy.fill('\u0000')
@@ -222,20 +269,24 @@ class VaultRepositoryImpl(
         }
     }
 
-    override suspend fun decryptPassword(entryId: Int): String? =
-        session.withKeyMaterial { keys ->
-            val sealed = writeMutex.withLock { sealedEntryPasswords[entryId] } ?: return@withKeyMaterial null
-            unsealSecret(sealed, keys.ephemeralRamKey)
-        }
+    override suspend fun decryptPassword(entryId: Int): String? = session.withKeyMaterial { keys ->
+        val sealed = writeMutex.withLock { sealedEntryPasswords[entryId] } ?: return@withKeyMaterial null
+        unsealSecret(
+            sealed,
+            keys.ephemeralRamKey
+        )
+    }
 
-    override suspend fun decryptHistoryPassword(entryId: Int, historyId: String): String? =
-        session.withKeyMaterial { keys ->
-            val sealed = writeMutex.withLock {
-                val entryExists = _entries.value.any { it.id == entryId && it.passwordHistory.any { h -> h.id == historyId } }
-                if (!entryExists) null else sealedHistoryPasswords[historyId]
-            } ?: return@withKeyMaterial null
-            unsealSecret(sealed, keys.ephemeralRamKey)
-        }
+    override suspend fun decryptHistoryPassword(entryId: Int, historyId: String): String? = session.withKeyMaterial { keys ->
+        val sealed = writeMutex.withLock {
+            val entryExists = _entries.value.any { (val id, val passwordHistory) -> id == entryId && passwordHistory.any { h -> h.id == historyId } }
+            if (!entryExists) null else sealedHistoryPasswords[historyId]
+        } ?: return@withKeyMaterial null
+        unsealSecret(
+            sealed,
+            keys.ephemeralRamKey
+        )
+    }
 
     override suspend fun saveEntry(draft: EntryDraft): Result<Unit> = runCatching {
         val cleanTitle = draft.title.trim()
@@ -250,7 +301,10 @@ class VaultRepositoryImpl(
 
                 if (draft.id == null) {
                     val assignedId = nextEntryId++
-                    sealedEntryPasswords[assignedId] = sealSecret(draft.password, keys.ephemeralRamKey)
+                    sealedEntryPasswords[assignedId] = sealSecret(
+                        draft.password,
+                        keys.ephemeralRamKey
+                    )
                     val newEntry = VaultEntry(
                         id = assignedId,
                         categoryId = draft.categoryId,
@@ -264,23 +318,44 @@ class VaultRepositoryImpl(
                         deletedAt = null,
                         passwordHistory = emptyList(),
                     )
-                    existingList.add(0, newEntry)
+                    existingList.add(
+                        0,
+                        newEntry
+                    )
                 } else {
                     val index = existingList.indexOfFirst { it.id == draft.id }
                     if (index < 0) error("Entry #${draft.id} no longer exists.")
                     val previous = existingList[index]
-                    val previousPassword = sealedEntryPasswords[draft.id]?.let { unsealSecret(it, keys.ephemeralRamKey) }
+                    val previousPassword = sealedEntryPasswords[draft.id]?.let {
+                        unsealSecret(
+                            it,
+                            keys.ephemeralRamKey
+                        )
+                    }
                     val updatedHistory = previous.passwordHistory.toMutableList()
                     if (previousPassword != null && previousPassword != draft.password) {
-                        val historyId = UUID.randomUUID().toString()
-                        sealedHistoryPasswords[historyId] = sealSecret(previousPassword, keys.ephemeralRamKey)
-                        updatedHistory.add(0, PasswordHistoryItem(id = historyId, changedAt = now))
+                        val historyId = UUID.randomUUID()
+                            .toString()
+                        sealedHistoryPasswords[historyId] = sealSecret(
+                            previousPassword,
+                            keys.ephemeralRamKey
+                        )
+                        updatedHistory.add(
+                            0,
+                            PasswordHistoryItem(
+                                id = historyId,
+                                changedAt = now
+                            )
+                        )
                         while (updatedHistory.size > MAX_PASSWORD_HISTORY) {
                             val removed = updatedHistory.removeAt(updatedHistory.lastIndex)
                             sealedHistoryPasswords.remove(removed.id)
                         }
                     }
-                    sealedEntryPasswords[draft.id] = sealSecret(draft.password, keys.ephemeralRamKey)
+                    sealedEntryPasswords[draft.id] = sealSecret(
+                        draft.password,
+                        keys.ephemeralRamKey
+                    )
                     existingList[index] = previous.copy(
                         categoryId = draft.categoryId,
                         categoryName = categoryName,
@@ -293,7 +368,11 @@ class VaultRepositoryImpl(
                     )
                 }
 
-                persistUpdatedState(keys, _categories.value, existingList)
+                persistUpdatedState(
+                    keys,
+                    _categories.value,
+                    existingList
+                )
             } ?: error("Vault is locked.")
         }
     }
@@ -306,13 +385,20 @@ class VaultRepositoryImpl(
                 val updated = _entries.value.map { entry ->
                     if (entry.id == entryId) {
                         found = true
-                        entry.copy(deletedAt = now, updatedAt = now)
+                        entry.copy(
+                            deletedAt = now,
+                            updatedAt = now
+                        )
                     } else {
                         entry
                     }
                 }
                 if (!found) error("Entry #$entryId not found.")
-                persistUpdatedState(keys, _categories.value, updated)
+                persistUpdatedState(
+                    keys,
+                    _categories.value,
+                    updated
+                )
             } ?: error("Vault is locked.")
         }
     }
@@ -325,13 +411,20 @@ class VaultRepositoryImpl(
                 val updated = _entries.value.map { entry ->
                     if (entry.id == entryId) {
                         found = true
-                        entry.copy(deletedAt = null, updatedAt = now)
+                        entry.copy(
+                            deletedAt = null,
+                            updatedAt = now
+                        )
                     } else {
                         entry
                     }
                 }
                 if (!found) error("Entry #$entryId not found.")
-                persistUpdatedState(keys, _categories.value, updated)
+                persistUpdatedState(
+                    keys,
+                    _categories.value,
+                    updated
+                )
             } ?: error("Vault is locked.")
         }
     }
@@ -339,18 +432,22 @@ class VaultRepositoryImpl(
     override suspend fun deleteEntryPermanently(entryId: Int): Result<Unit> = runCatching {
         writeMutex.withLock {
             session.withKeyMaterial { keys ->
-                val target = _entries.value.firstOrNull { it.id == entryId }
-                    ?: error("Entry #$entryId not found.")
+                val target = _entries.value.firstOrNull { it.id == entryId } ?: error("Entry #$entryId not found.")
                 val remaining = _entries.value.filterNot { it.id == entryId }
                 val previousSealed = sealedEntryPasswords.remove(entryId)
                 val previousHistory = target.passwordHistory.mapNotNull { item ->
-                    sealedHistoryPasswords.remove(item.id)?.let { item.id to it }
+                    sealedHistoryPasswords.remove(item.id)
+                        ?.let { item.id to it }
                 }
                 try {
-                    persistUpdatedState(keys, _categories.value, remaining)
+                    persistUpdatedState(
+                        keys,
+                        _categories.value,
+                        remaining
+                    )
                 } catch (t: Throwable) {
                     if (previousSealed != null) sealedEntryPasswords[entryId] = previousSealed
-                    previousHistory.forEach { (id, secret) -> sealedHistoryPasswords[id] = secret }
+                    previousHistory.forEach { [id, secret] -> sealedHistoryPasswords[id] = secret }
                     throw t
                 }
             } ?: error("Vault is locked.")
@@ -365,18 +462,24 @@ class VaultRepositoryImpl(
                 val remaining = _entries.value.filterNot { it.isTrashed }
                 val removedSealed = mutableMapOf<Int, SealedSecret>()
                 val removedHistory = mutableMapOf<String, SealedSecret>()
-                trashed.forEach { entry ->
-                    sealedEntryPasswords.remove(entry.id)?.let { removedSealed[entry.id] = it }
-                    entry.passwordHistory.forEach { item ->
-                        sealedHistoryPasswords.remove(item.id)?.let { removedHistory[item.id] = it }
+                trashed.forEach { (val id, val passwordHistory) ->
+                    sealedEntryPasswords.remove(id)
+                        ?.let { removedSealed[id] = it }
+                    passwordHistory.forEach { item ->
+                        sealedHistoryPasswords.remove(item.id)
+                            ?.let { removedHistory[item.id] = it }
                     }
                 }
                 try {
-                    persistUpdatedState(keys, _categories.value, remaining)
+                    persistUpdatedState(
+                        keys,
+                        _categories.value,
+                        remaining
+                    )
                     trashed.size
                 } catch (t: Throwable) {
-                    removedSealed.forEach { (id, secret) -> sealedEntryPasswords[id] = secret }
-                    removedHistory.forEach { (id, secret) -> sealedHistoryPasswords[id] = secret }
+                    removedSealed.forEach { [id, secret] -> sealedEntryPasswords[id] = secret }
+                    removedHistory.forEach { [id, secret] -> sealedHistoryPasswords[id] = secret }
                     throw t
                 }
             } ?: error("Vault is locked.")
@@ -388,12 +491,24 @@ class VaultRepositoryImpl(
         if (clean.isEmpty()) error("Category name cannot be empty.")
         writeMutex.withLock {
             session.withKeyMaterial { keys ->
-                if (_categories.value.any { it.name.equals(clean, ignoreCase = true) }) {
+                if (_categories.value.any {
+                        it.name.equals(
+                            clean,
+                            ignoreCase = true
+                        )
+                    }) {
                     error("Category '$clean' already exists.")
                 }
-                val created = Category(id = nextCategoryId++, name = clean)
+                val created = Category(
+                    id = nextCategoryId++,
+                    name = clean
+                )
                 val updatedCategories = _categories.value + created
-                persistUpdatedState(keys, updatedCategories, _entries.value)
+                persistUpdatedState(
+                    keys,
+                    updatedCategories,
+                    _entries.value
+                )
                 created
             } ?: error("Vault is locked.")
         }
@@ -404,7 +519,12 @@ class VaultRepositoryImpl(
         if (clean.isEmpty()) error("Category name cannot be empty.")
         writeMutex.withLock {
             session.withKeyMaterial { keys ->
-                if (_categories.value.any { it.id != categoryId && it.name.equals(clean, ignoreCase = true) }) {
+                if (_categories.value.any { (val id, val name) ->
+                        id != categoryId && name.equals(
+                            clean,
+                            ignoreCase = true
+                        )
+                    }) {
                     error("Category '$clean' already exists.")
                 }
                 val updatedCategories = _categories.value.map { cat ->
@@ -413,7 +533,11 @@ class VaultRepositoryImpl(
                 val updatedEntries = _entries.value.map { entry ->
                     if (entry.categoryId == categoryId) entry.copy(categoryName = clean) else entry
                 }
-                persistUpdatedState(keys, updatedCategories, updatedEntries)
+                persistUpdatedState(
+                    keys,
+                    updatedCategories,
+                    updatedEntries
+                )
             } ?: error("Vault is locked.")
         }
     }
@@ -427,12 +551,19 @@ class VaultRepositoryImpl(
                 val updatedCategories = _categories.value.filterNot { it.id == categoryId }
                 val updatedEntries = _entries.value.map { entry ->
                     if (entry.categoryId == categoryId) {
-                        entry.copy(categoryId = null, categoryName = "Uncategorised")
+                        entry.copy(
+                            categoryId = null,
+                            categoryName = "Uncategorised"
+                        )
                     } else {
                         entry
                     }
                 }
-                persistUpdatedState(keys, updatedCategories, updatedEntries)
+                persistUpdatedState(
+                    keys,
+                    updatedCategories,
+                    updatedEntries
+                )
             } ?: error("Vault is locked.")
         }
     }
@@ -445,16 +576,23 @@ class VaultRepositoryImpl(
     override suspend fun exportPlaintextJson(destination: Path): Result<Unit> = runCatching {
         writeMutex.withLock {
             session.withKeyMaterial { keys ->
-                val doc = buildDocumentFromMemory(keys.ephemeralRamKey)
+                (val categories1 = categories, val entries1 = entries) = buildDocumentFromMemory(keys.ephemeralRamKey)
                 val export = VaultExportPayload(
                     exportedAt = utcNowString(),
-                    categories = doc.categories,
-                    entries = doc.entries.filter { it.deletedAt == null },
+                    categories = categories1,
+                    entries = entries1.filter { it.deletedAt == null },
                 )
-                val text = json.encodeToString(VaultExportPayload.serializer(), export)
+                val text = json.encodeToString(
+                    VaultExportPayload.serializer(),
+                    export
+                )
                 withContext(Dispatchers.IO) {
                     destination.parent?.let(Files::createDirectories)
-                    Files.writeString(destination, text, StandardCharsets.UTF_8)
+                    Files.writeString(
+                        destination,
+                        text,
+                        StandardCharsets.UTF_8
+                    )
                     AppPaths.applyOwnerOnlyFilePermissions(destination)
                 }
             } ?: error("Vault is locked.")
@@ -465,22 +603,30 @@ class VaultRepositoryImpl(
         writeMutex.withLock {
             session.withKeyMaterial { keys ->
                 val raw = withContext(Dispatchers.IO) {
-                    Files.readString(source, StandardCharsets.UTF_8)
+                    Files.readString(
+                        source,
+                        StandardCharsets.UTF_8
+                    )
                 }
-                val payload = json.decodeFromString<VaultExportPayload>(raw)
+                (val categories1 = categories, val entries1 = entries) = json.decodeFromString<VaultExportPayload>(raw)
                 val categories = _categories.value.toMutableList()
-                val categoryNameToId = categories.associate { it.name.lowercase() to it.id }.toMutableMap()
+                val categoryNameToId = categories.associate { (val id, val name) -> name.lowercase() to id }
+                    .toMutableMap()
                 val importedCatIdMap = mutableMapOf<Int, Int>()
 
-                for (cat in payload.categories) {
-                    val existingId = categoryNameToId[cat.name.trim().lowercase()]
+                for ((val id, val name) in categories1) {
+                    val existingId = categoryNameToId[name.trim()
+                        .lowercase()]
                     if (existingId != null) {
-                        importedCatIdMap[cat.id] = existingId
+                        importedCatIdMap[id] = existingId
                     } else {
-                        val created = Category(id = nextCategoryId++, name = cat.name.trim())
+                        val created = Category(
+                            id = nextCategoryId++,
+                            name = name.trim()
+                        )
                         categories.add(created)
                         categoryNameToId[created.name.lowercase()] = created.id
-                        importedCatIdMap[cat.id] = created.id
+                        importedCatIdMap[id] = created.id
                     }
                 }
 
@@ -488,16 +634,26 @@ class VaultRepositoryImpl(
                 var importedCount = 0
                 val now = utcNowString()
 
-                for (record in payload.entries) {
-                    if (record.title.isBlank() || record.password.isEmpty()) continue
-                    val mappedCategoryId = record.categoryId?.let { importedCatIdMap[it] } ?: categories.firstOrNull()?.id
+                for ((val categoryId, val title, val username, val password1 = password, val url, val notes, val createdAt, val updatedAt, val deletedAt, val passwordHistory) in entries1) {
+                    if (title.isBlank() || password1.isEmpty()) continue
+                    val mappedCategoryId = categoryId?.let { importedCatIdMap[it] } ?: categories.firstOrNull()?.id
                     val mappedCategoryName = categories.firstOrNull { it.id == mappedCategoryId }?.name ?: "Uncategorised"
                     val newId = nextEntryId++
-                    sealedEntryPasswords[newId] = sealSecret(record.password, keys.ephemeralRamKey)
-                    val historyItems = record.passwordHistory.map { h ->
-                        val hid = UUID.randomUUID().toString()
-                        sealedHistoryPasswords[hid] = sealSecret(h.password, keys.ephemeralRamKey)
-                        PasswordHistoryItem(id = hid, changedAt = h.changedAt)
+                    sealedEntryPasswords[newId] = sealSecret(
+                        password1,
+                        keys.ephemeralRamKey
+                    )
+                    val historyItems = passwordHistory.map { (val password, val changedAt) ->
+                        val hid = UUID.randomUUID()
+                            .toString()
+                        sealedHistoryPasswords[hid] = sealSecret(
+                            password,
+                            keys.ephemeralRamKey
+                        )
+                        PasswordHistoryItem(
+                            id = hid,
+                            changedAt = changedAt
+                        )
                     }
                     entries.add(
                         0,
@@ -505,20 +661,24 @@ class VaultRepositoryImpl(
                             id = newId,
                             categoryId = mappedCategoryId,
                             categoryName = mappedCategoryName,
-                            title = record.title.trim(),
-                            username = record.username.trim(),
-                            url = record.url.trim(),
-                            notes = record.notes,
-                            createdAt = record.createdAt.ifBlank { now },
-                            updatedAt = record.updatedAt.ifBlank { now },
-                            deletedAt = record.deletedAt,
+                            title = title.trim(),
+                            username = username.trim(),
+                            url = url.trim(),
+                            notes = notes,
+                            createdAt = createdAt.ifBlank { now },
+                            updatedAt = updatedAt.ifBlank { now },
+                            deletedAt = deletedAt,
                             passwordHistory = historyItems,
                         ),
                     )
                     importedCount++
                 }
 
-                persistUpdatedState(keys, categories, entries)
+                persistUpdatedState(
+                    keys,
+                    categories,
+                    entries
+                )
                 importedCount
             } ?: error("Vault is locked.")
         }
@@ -529,8 +689,17 @@ class VaultRepositoryImpl(
         newCategories: List<Category>,
         newEntries: List<VaultEntry>,
     ) {
-        val doc = buildDocumentFromState(newCategories, newEntries, keys.ephemeralRamKey)
-        val encrypted = serializeAndEncrypt(doc, keys.vaultKey, keys.salt, keys.argon2Params)
+        val doc = buildDocumentFromState(
+            newCategories,
+            newEntries,
+            keys.ephemeralRamKey
+        )
+        val encrypted = serializeAndEncrypt(
+            doc,
+            keys.vaultKey,
+            keys.salt,
+            keys.argon2Params
+        )
         lastKnownFileSha256 = storage.writeAtomic(
             bytes = encrypted,
             expectedPreviousSha256 = lastKnownFileSha256,
@@ -546,29 +715,47 @@ class VaultRepositoryImpl(
         fileSha: ByteArray,
     ) {
         clearInMemoryState()
-        val categories = doc.categories.map { Category(id = it.id, name = it.name) }
+        val categories = doc.categories.map { (val id, val name) ->
+            Category(
+                id = id,
+                name = name
+            )
+        }
         val categoryMap = categories.associateBy { it.id }
 
-        nextCategoryId = maxOf(doc.nextCategoryId, (categories.maxOfOrNull { it.id } ?: 0) + 1)
-        nextEntryId = maxOf(doc.nextEntryId, (doc.entries.maxOfOrNull { it.id } ?: 0) + 1)
+        nextCategoryId = maxOf(
+            doc.nextCategoryId,
+                               (categories.maxOfOrNull { it.id } ?: 0) + 1)
+        nextEntryId = maxOf(
+            doc.nextEntryId,
+                            (doc.entries.maxOfOrNull { it.id } ?: 0) + 1)
 
-        val entries = doc.entries.map { rec ->
-            sealedEntryPasswords[rec.id] = sealSecret(rec.password, ramKey)
-            val historyItems = rec.passwordHistory.map { hist ->
-                sealedHistoryPasswords[hist.id] = sealSecret(hist.password, ramKey)
-                PasswordHistoryItem(id = hist.id, changedAt = hist.changedAt)
+        val entries = doc.entries.map { (val id1 = id, val categoryId, val title, val username, val password1 = password, val url, val notes, val createdAt, val updatedAt, val deletedAt, val passwordHistory) ->
+            sealedEntryPasswords[id1] = sealSecret(
+                password1,
+                ramKey
+            )
+            val historyItems = passwordHistory.map { (val id, val password, val changedAt) ->
+                sealedHistoryPasswords[id] = sealSecret(
+                    password,
+                    ramKey
+                )
+                PasswordHistoryItem(
+                    id = id,
+                    changedAt = changedAt
+                )
             }
             VaultEntry(
-                id = rec.id,
-                categoryId = rec.categoryId,
-                categoryName = rec.categoryId?.let { categoryMap[it]?.name } ?: "Uncategorised",
-                title = rec.title,
-                username = rec.username,
-                url = rec.url,
-                notes = rec.notes,
-                createdAt = rec.createdAt,
-                updatedAt = rec.updatedAt,
-                deletedAt = rec.deletedAt,
+                id = id1,
+                categoryId = categoryId,
+                categoryName = categoryId?.let { categoryMap[it]?.name } ?: "Uncategorised",
+                title = title,
+                username = username,
+                url = url,
+                notes = notes,
+                createdAt = createdAt,
+                updatedAt = updatedAt,
+                deletedAt = deletedAt,
                 passwordHistory = historyItems,
             )
         }
@@ -578,37 +765,47 @@ class VaultRepositoryImpl(
         lastKnownFileSha256 = fileSha
     }
 
-    private fun buildDocumentFromMemory(ramKey: ByteArray): VaultDocument =
-        buildDocumentFromState(_categories.value, _entries.value, ramKey)
+    private fun buildDocumentFromMemory(ramKey: ByteArray): VaultDocument = buildDocumentFromState(
+        _categories.value,
+        _entries.value,
+        ramKey
+    )
 
     private fun buildDocumentFromState(
         categories: List<Category>,
         entries: List<VaultEntry>,
         ramKey: ByteArray,
     ): VaultDocument {
-        val entryRecords = entries.map { entry ->
-            val password = sealedEntryPasswords[entry.id]?.let { unsealSecret(it, ramKey) }
-                ?: error("Missing sealed password for entry #${entry.id}.")
-            val historyRecords = entry.passwordHistory.mapNotNull { h ->
-                sealedHistoryPasswords[h.id]?.let { sealed ->
+        val entryRecords = entries.map { (val id, val categoryId, val title, val username, val url, val notes, val createdAt, val updatedAt, val deletedAt, val passwordHistory) ->
+            val password = sealedEntryPasswords[id]?.let {
+                unsealSecret(
+                    it,
+                    ramKey
+                )
+            } ?: error("Missing sealed password for entry #$id.")
+            val historyRecords = passwordHistory.mapNotNull { (val id1 = id, val changedAt) ->
+                sealedHistoryPasswords[id1]?.let { sealed ->
                     PasswordHistoryRecord(
-                        id = h.id,
-                        password = unsealSecret(sealed, ramKey),
-                        changedAt = h.changedAt,
+                        id = id1,
+                        password = unsealSecret(
+                            sealed,
+                            ramKey
+                        ),
+                        changedAt = changedAt,
                     )
                 }
             }
             EntryRecord(
-                id = entry.id,
-                categoryId = entry.categoryId,
-                title = entry.title,
-                username = entry.username,
+                id = id,
+                categoryId = categoryId,
+                title = title,
+                username = username,
                 password = password,
-                url = entry.url,
-                notes = entry.notes,
-                createdAt = entry.createdAt,
-                updatedAt = entry.updatedAt,
-                deletedAt = entry.deletedAt,
+                url = url,
+                notes = notes,
+                createdAt = createdAt,
+                updatedAt = updatedAt,
+                deletedAt = deletedAt,
                 passwordHistory = historyRecords,
             )
         }
@@ -616,7 +813,12 @@ class VaultRepositoryImpl(
             schemaVersion = VaultDocument.CURRENT_SCHEMA_VERSION,
             nextCategoryId = nextCategoryId,
             nextEntryId = nextEntryId,
-            categories = categories.map { CategoryRecord(id = it.id, name = it.name) },
+            categories = categories.map { (val id, val name) ->
+                CategoryRecord(
+                    id = id,
+                    name = name
+                )
+            },
             entries = entryRecords,
         )
     }
@@ -627,9 +829,18 @@ class VaultRepositoryImpl(
         salt: ByteArray,
         params: Argon2Params,
     ): ByteArray = withContext(Dispatchers.Default) {
-        val payloadBytes = json.encodeToString(VaultDocument.serializer(), doc).toByteArray(StandardCharsets.UTF_8)
+        val payloadBytes = json.encodeToString(
+            VaultDocument.serializer(),
+            doc
+        )
+            .toByteArray(StandardCharsets.UTF_8)
         try {
-            codec.encryptWithDerivedKey(payloadBytes, vaultKey, salt, params)
+            codec.encryptWithDerivedKey(
+                payloadBytes,
+                vaultKey,
+                salt,
+                params
+            )
         } finally {
             payloadBytes.fill(0)
         }
@@ -639,16 +850,30 @@ class VaultRepositoryImpl(
         val iv = crypto.randomBytes(JvmCryptoEngine.IV_LEN)
         val plain = secret.toByteArray(StandardCharsets.UTF_8)
         return try {
-            SealedSecret(iv = iv, ciphertext = crypto.encryptAesGcm(plain, ramKey, iv))
+            SealedSecret(
+                iv = iv,
+                ciphertext = crypto.encryptAesGcm(
+                    plain,
+                    ramKey,
+                    iv
+                )
+            )
         } finally {
             plain.fill(0)
         }
     }
 
     private fun unsealSecret(sealed: SealedSecret, ramKey: ByteArray): String {
-        val plain = crypto.decryptAesGcm(sealed.ciphertext, ramKey, sealed.iv)
+        val plain = crypto.decryptAesGcm(
+            sealed.ciphertext,
+            ramKey,
+            sealed.iv
+        )
         return try {
-            String(plain, StandardCharsets.UTF_8)
+            String(
+                plain,
+                StandardCharsets.UTF_8
+            )
         } finally {
             plain.fill(0)
         }
@@ -665,13 +890,38 @@ class VaultRepositoryImpl(
     }
 
     private fun utcNowString(): String {
-        val now = clock.now().toLocalDateTime(TimeZone.UTC)
-        val y = now.year.toString().padStart(4, '0')
-        val mo = (now.month.ordinal + 1).toString().padStart(2, '0')
-        val d = now.day.toString().padStart(2, '0')
-        val h = now.hour.toString().padStart(2, '0')
-        val mi = now.minute.toString().padStart(2, '0')
-        val s = now.second.toString().padStart(2, '0')
+        val now = clock.now()
+            .toLocalDateTime(TimeZone.UTC)
+        val y = now.year.toString()
+            .padStart(
+                4,
+                '0'
+            )
+        val mo = (now.month.ordinal + 1).toString()
+            .padStart(
+                2,
+                '0'
+            )
+        val d = now.day.toString()
+            .padStart(
+                2,
+                '0'
+            )
+        val h = now.hour.toString()
+            .padStart(
+                2,
+                '0'
+            )
+        val mi = now.minute.toString()
+            .padStart(
+                2,
+                '0'
+            )
+        val s = now.second.toString()
+            .padStart(
+                2,
+                '0'
+            )
         return "$y-$mo-$d $h:$mi:$s"
     }
 

@@ -9,6 +9,7 @@ import com.minipass.feature.vault.data.local.VaultExternalModificationException
 import com.minipass.feature.vault.data.repository.VaultRepositoryImpl
 import com.minipass.feature.vault.domain.model.EntryDraft
 import com.minipass.feature.vault.domain.repository.UnlockResult
+import kotlinx.coroutines.Dispatchers
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -21,6 +22,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 class VaultRepositoryTest {
     private lateinit var tempDir: Path
@@ -77,13 +79,19 @@ class VaultRepositoryTest {
             ),
         )
         assertTrue(saveResult.isSuccess)
-        val stored = repository.entries.value.single()
-        assertEquals("GitHub", stored.title)
-        assertEquals("Work", stored.categoryName)
-        assertEquals("Sup3rSecretPassword!", repository.decryptPassword(stored.id))
+        (val id, val categoryName, val title) = repository.entries.value.single()
+        assertEquals("GitHub",
+                     title
+        )
+        assertEquals("Work",
+                     categoryName
+        )
+        assertEquals("Sup3rSecretPassword!", repository.decryptPassword(id))
 
         // Verify on-disk file is authenticated MPASS container with zero plaintext leakage
-        val rawDiskBytes = Files.readAllBytes(vaultPath)
+        val rawDiskBytes = withContext(Dispatchers.IO) {
+            Files.readAllBytes(vaultPath)
+        }
         assertContentEquals(VaultFileCodec.MAGIC, rawDiskBytes.copyOfRange(0, 5))
         val rawText = String(rawDiskBytes)
         assertFalse(rawText.contains("GitHub"))
@@ -93,7 +101,7 @@ class VaultRepositoryTest {
         // Update entry with a new password -> previous password must be recorded in history
         val updateResult = repository.saveEntry(
             EntryDraft(
-                id = stored.id,
+                id = id,
                 categoryId = 1,
                 title = "GitHub Personal",
                 username = "spike271",
@@ -103,18 +111,22 @@ class VaultRepositoryTest {
             ),
         )
         assertTrue(updateResult.isSuccess)
-        val updated = repository.entries.value.single()
-        assertEquals("GitHub Personal", updated.title)
-        assertEquals("UpdatedPassword#99", repository.decryptPassword(updated.id))
-        assertEquals(1, updated.passwordHistory.size)
+        (val id1 = id, val title1 = title, val passwordHistory) = repository.entries.value.single()
+        assertEquals("GitHub Personal",
+                     title1
+        )
+        assertEquals("UpdatedPassword#99", repository.decryptPassword(id1))
+        assertEquals(1, passwordHistory.size)
         assertEquals(
             "Sup3rSecretPassword!",
-            repository.decryptHistoryPassword(updated.id, updated.passwordHistory.first().id),
+            repository.decryptHistoryPassword(id1, passwordHistory.first().id),
         )
 
         // Rolling backup created on overwrite
         assertTrue(Files.isDirectory(backupsDir))
-        assertTrue(Files.list(backupsDir).use { it.count() } >= 1L)
+        assertTrue(withContext(Dispatchers.IO) {
+            Files.list(backupsDir)
+        }.use { it.count() } >= 1L)
 
         // Custom category CRUD
         val createdCat = repository.addCategory("Crypto").getOrThrow()
@@ -137,7 +149,7 @@ class VaultRepositoryTest {
         assertIs<UnlockResult.WrongPassword>(repository.unlock(master))
         assertEquals(UnlockResult.Success, repository.unlock(newMaster))
         assertEquals(1, repository.entries.value.size)
-        assertEquals("UpdatedPassword#99", repository.decryptPassword(updated.id))
+        assertEquals("UpdatedPassword#99", repository.decryptPassword(id1))
 
         // Export encrypted backup & plaintext JSON, then import into a second vault
         val backupDest = tempDir.resolve("exported-backup.mpass")
@@ -148,17 +160,22 @@ class VaultRepositoryTest {
         assertEquals(2, repository.entries.value.size)
 
         // Soft delete -> Trash -> Restore -> Empty Trash
-        assertTrue(repository.moveToTrash(updated.id).isSuccess)
-        assertTrue(repository.entries.value.first { it.id == updated.id }.isTrashed)
-        assertTrue(repository.restoreFromTrash(updated.id).isSuccess)
-        assertFalse(repository.entries.value.first { it.id == updated.id }.isTrashed)
-        assertTrue(repository.moveToTrash(updated.id).isSuccess)
+        assertTrue(repository.moveToTrash(id1).isSuccess)
+        assertTrue(repository.entries.value.first { it.id == id1 }.isTrashed)
+        assertTrue(repository.restoreFromTrash(id1).isSuccess)
+        assertFalse(repository.entries.value.first { it.id == id1 }.isTrashed)
+        assertTrue(repository.moveToTrash(id1).isSuccess)
         assertEquals(1, repository.emptyTrash().getOrThrow())
         assertEquals(1, repository.entries.value.size)
 
         // Restore encrypted backup validates header and restores vault cleanly
         val invalidBackup = tempDir.resolve("bad.mpass")
-        Files.write(invalidBackup, "not-a-vault".toByteArray())
+        withContext(Dispatchers.IO) {
+            Files.write(
+                invalidBackup,
+                "not-a-vault".toByteArray()
+            )
+        }
         assertTrue(repository.restoreEncryptedBackup(invalidBackup).isFailure)
 
         assertTrue(repository.restoreEncryptedBackup(backupDest).isSuccess)
@@ -173,10 +190,17 @@ class VaultRepositoryTest {
         assertTrue(repository.createVault(master).isSuccess)
 
         // Simulate an external tool (e.g. Syncthing) modifying vault.mpass while unlocked
-        val original = Files.readAllBytes(vaultPath)
+        val original = withContext(Dispatchers.IO) {
+            Files.readAllBytes(vaultPath)
+        }
         val modified = original.copyOf()
         modified[modified.lastIndex] = (modified[modified.lastIndex].toInt() xor 0x01).toByte()
-        Files.write(vaultPath, modified)
+        withContext(Dispatchers.IO) {
+            Files.write(
+                vaultPath,
+                modified
+            )
+        }
 
         val saveResult = repository.saveEntry(
             EntryDraft(categoryId = 1, title = "Conflict", username = "u", password = "p"),
@@ -186,7 +210,12 @@ class VaultRepositoryTest {
 
         // Corrupted file header reports CorruptedVault instead of WrongPassword
         repository.lock()
-        Files.write(vaultPath, "not-a-minipass-file".toByteArray())
+        withContext(Dispatchers.IO) {
+            Files.write(
+                vaultPath,
+                "not-a-minipass-file".toByteArray()
+            )
+        }
         assertIs<UnlockResult.CorruptedVault>(repository.unlock(master))
     }
 }

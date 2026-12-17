@@ -14,10 +14,22 @@ data class VaultDocument(
         const val CURRENT_SCHEMA_VERSION = 1
 
         fun defaultCategories(): List<CategoryRecord> = listOf(
-            CategoryRecord(id = 1, name = "Personal"),
-            CategoryRecord(id = 2, name = "Work"),
-            CategoryRecord(id = 3, name = "Banking"),
-            CategoryRecord(id = 4, name = "Email"),
+            CategoryRecord(
+                id = 1,
+                name = "Personal"
+            ),
+            CategoryRecord(
+                id = 2,
+                name = "Work"
+            ),
+            CategoryRecord(
+                id = 3,
+                name = "Banking"
+            ),
+            CategoryRecord(
+                id = 4,
+                name = "Email"
+            ),
         )
     }
 }

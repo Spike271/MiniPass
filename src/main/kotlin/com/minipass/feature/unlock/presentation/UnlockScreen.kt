@@ -55,38 +55,41 @@ fun UnlockScreen(
     viewModel: UnlockViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val divider, val focusBorder, val textPrimary, val textMuted, val danger, val lockIcon) = LocalMiniPassPalette.current
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.refreshVaultPresence()
     }
 
-    LaunchedEffect(state.isLockedOut, state.isCreateMode) {
+    LaunchedEffect(
+        state.isLockedOut,
+        state.isCreateMode
+    ) {
         if (!state.isLockedOut) {
             try {
                 focusRequester.requestFocus()
-            } catch (_: Throwable) {
-                // Focus target may not be attached yet.
+            } catch (_: Throwable) { // Focus target may not be attached yet.
             }
         }
     }
 
     val targetStrengthColour = when (state.passwordStrength.level) {
-        PasswordStrengthLevel.WEAK -> Color(0xFFDC3545)
-        PasswordStrengthLevel.GOOD -> Color(0xFFD9A300)
+        PasswordStrengthLevel.WEAK      -> Color(0xFFDC3545)
+        PasswordStrengthLevel.GOOD      -> Color(0xFFD9A300)
         PasswordStrengthLevel.EXCELLENT -> Color(0xFF28A745)
     }
     val strengthColour by animateColorAsState(targetStrengthColour)
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.windowBg)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+        modifier = Modifier.fillMaxSize()
+            .background(windowBg)
+            .padding(
+                horizontal = 24.dp,
+                vertical = 18.dp
+            ),
         verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        // Header row
+    ) { // Header row
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -99,13 +102,13 @@ fun UnlockScreen(
                 Icon(
                     imageVector = if (state.isCreateMode) MiniPassIcons.ShieldCheck else MiniPassIcons.Lock,
                     contentDescription = null,
-                    tint = palette.lockIcon,
+                    tint = lockIcon,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (state.isCreateMode) "Create New Vault" else "Enter Master Password",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 20.sp,
                     fontFamily = MiniPassFontFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -114,7 +117,7 @@ fun UnlockScreen(
             if (state.isCreateMode) {
                 Text(
                     text = "Choose a strong master password. It cannot be recovered if forgotten.",
-                    color = palette.textMuted,
+                    color = textMuted,
                     fontSize = 12.sp,
                     fontFamily = MiniPassFontFamily,
                     textAlign = TextAlign.Center,
@@ -131,7 +134,7 @@ fun UnlockScreen(
             ) {
                 Text(
                     text = "Password:",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 14.sp,
                     fontFamily = MiniPassFontFamily,
                     fontWeight = FontWeight.Normal,
@@ -152,22 +155,20 @@ fun UnlockScreen(
                     trailing = {
                         if (state.password.isNotEmpty() && !state.isSubmitting) {
                             Box(
-                                modifier = Modifier
-                                    .size(24.dp)
+                                modifier = Modifier.size(24.dp)
                                     .clickable(onClick = viewModel::onClearPassword),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = MiniPassIcons.Close,
                                     contentDescription = "Clear password",
-                                    tint = palette.textMuted,
+                                    tint = textMuted,
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
                         }
                         Box(
-                            modifier = Modifier
-                                .size(24.dp)
+                            modifier = Modifier.size(24.dp)
                                 .clickable(onClick = viewModel::onTogglePasswordVisibility),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -178,26 +179,26 @@ fun UnlockScreen(
                                     MiniPassIcons.Visibility
                                 },
                                 contentDescription = if (state.isPasswordVisible) "Hide password" else "Show password",
-                                tint = palette.textMuted,
+                                tint = textMuted,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
                     },
-                    modifier = Modifier
-                        .weight(1f)
+                    modifier = Modifier.weight(1f)
                         .focusRequester(focusRequester)
                         .onPreviewKeyEvent { keyEvent ->
-                            if (keyEvent.type == KeyEventType.KeyDown &&
-                                !state.isCreateMode &&
-                                (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter)
-                            ) {
-                                viewModel.onSubmitClicked()
-                                true
-                            } else if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape) {
-                                onCancel()
-                                true
-                            } else {
-                                false
+                            when {
+                                keyEvent.type == KeyEventType.KeyDown && !state.isCreateMode && (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) -> {
+                                    viewModel.onSubmitClicked()
+                                    true
+                                }
+                                keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape -> {
+                                    onCancel()
+                                    true
+                                }
+                                else -> {
+                                    false
+                                }
                             }
                         },
                 )
@@ -211,7 +212,7 @@ fun UnlockScreen(
                 ) {
                     Text(
                         text = "Confirm:",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 14.sp,
                         fontFamily = MiniPassFontFamily,
                         fontWeight = FontWeight.Normal,
@@ -229,34 +230,37 @@ fun UnlockScreen(
                         minHeight = 38.dp,
                         cornerRadius = 6.dp,
                         onSubmit = viewModel::onSubmitClicked,
-                        modifier = Modifier
-                            .weight(1f)
+                        modifier = Modifier.weight(1f)
                             .onPreviewKeyEvent { keyEvent ->
-                                if (keyEvent.type == KeyEventType.KeyDown &&
-                                    (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter)
-                                ) {
-                                    viewModel.onSubmitClicked()
-                                    true
-                                } else if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape) {
-                                    onCancel()
-                                    true
-                                } else {
-                                    false
+                                when {
+                                    keyEvent.type == KeyEventType.KeyDown && (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) -> {
+                                        viewModel.onSubmitClicked()
+                                        true
+                                    }
+                                    keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape -> {
+                                        onCancel()
+                                        true
+                                    }
+                                    else -> {
+                                        false
+                                    }
                                 }
                             },
                     )
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 80.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(start = 80.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LinearProgressIndicator(
                         progress = { state.passwordStrength.score / 100f },
                         color = strengthColour,
-                        trackColor = palette.divider,
-                        modifier = Modifier.weight(1f).height(5.dp),
+                        trackColor = divider,
+                        modifier = Modifier.weight(1f)
+                            .height(5.dp),
                     )
                     Text(
                         text = if (state.password.isEmpty()) {
@@ -264,7 +268,7 @@ fun UnlockScreen(
                         } else {
                             "${state.passwordStrength.level.label} (${state.passwordStrength.entropyBits}b)"
                         },
-                        color = if (state.password.isEmpty()) palette.textMuted else strengthColour,
+                        color = if (state.password.isEmpty()) textMuted else strengthColour,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -273,43 +277,44 @@ fun UnlockScreen(
 
             // Status / error / info / lockout line
             Box(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .height(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    state.isSubmitting -> Row(
+                    state.isSubmitting         -> Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
-                            color = palette.focusBorder,
+                            color = focusBorder,
                         )
                         Text(
                             text = if (state.isCreateMode) "Creating encrypted vault..." else "Unlocking vault...",
-                            color = palette.textMuted,
+                            color = textMuted,
                             fontSize = 12.sp,
                         )
                     }
 
-                    state.isLockedOut -> Text(
+                    state.isLockedOut          -> Text(
                         text = "Too many attempts. Try again in ${state.lockoutRemainingSeconds}s",
-                        color = palette.danger,
+                        color = danger,
                         fontSize = 12.sp,
                     )
 
                     state.errorMessage != null -> Text(
                         text = state.errorMessage.orEmpty(),
-                        color = palette.danger,
+                        color = danger,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    state.infoMessage != null -> Text(
+                    state.infoMessage != null  -> Text(
                         text = state.infoMessage.orEmpty(),
-                        color = palette.focusBorder,
+                        color = focusBorder,
                         fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -366,9 +371,16 @@ fun UnlockScreen(
 }
 
 private fun chooseVaultBackupFile(): Path? {
-    val dialog = FileDialog(null as Frame?, "Restore MiniPass Encrypted Vault (.mpass)", FileDialog.LOAD)
+    val dialog = FileDialog(
+        null as Frame?,
+        "Restore MiniPass Encrypted Vault (.mpass)",
+        FileDialog.LOAD
+    )
     dialog.isVisible = true
     val dir = dialog.directory ?: return null
     val file = dialog.file ?: return null
-    return Path.of(dir, file)
+    return Path.of(
+        dir,
+        file
+    )
 }

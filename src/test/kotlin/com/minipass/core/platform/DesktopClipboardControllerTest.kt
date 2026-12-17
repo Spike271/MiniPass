@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopClipboardControllerTest {
@@ -39,12 +40,12 @@ class DesktopClipboardControllerTest {
         assertEquals("my-secret", systemClipboard.contents)
         assertEquals(true, systemClipboard.lastConcealed)
 
-        advanceTimeBy(19_999L)
+        advanceTimeBy(19_999L.milliseconds)
         runCurrent()
         assertEquals("my-secret", systemClipboard.contents)
         assertEquals(0, clearedCallbackCount)
 
-        advanceTimeBy(1L)
+        advanceTimeBy(1L.milliseconds)
         runCurrent()
         assertEquals("", systemClipboard.contents)
         assertEquals(1, systemClipboard.clearCalls)
@@ -62,7 +63,7 @@ class DesktopClipboardControllerTest {
         }
         systemClipboard.contents = "user-copied-url"
 
-        advanceTimeBy(25_000L)
+        advanceTimeBy(25_000L.milliseconds)
         runCurrent()
 
         assertEquals("user-copied-url", systemClipboard.contents)
@@ -75,15 +76,15 @@ class DesktopClipboardControllerTest {
         val controller = DesktopClipboardController(scope = this, clipboard = systemClipboard)
 
         controller.copyWithAutoClear("same-secret", clearAfterMillis = 10_000L)
-        advanceTimeBy(7_000L)
+        advanceTimeBy(7_000L.milliseconds)
         controller.copyWithAutoClear("same-secret", clearAfterMillis = 10_000L)
 
         // 4 seconds later (11s after first copy): second copy must still remain for 6 more seconds!
-        advanceTimeBy(4_000L)
+        advanceTimeBy(4_000L.milliseconds)
         runCurrent()
         assertEquals("same-secret", systemClipboard.contents)
 
-        advanceTimeBy(6_000L)
+        advanceTimeBy(6_000L.milliseconds)
         runCurrent()
         assertEquals("", systemClipboard.contents)
     }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UnlockViewModelTest {
@@ -77,13 +78,13 @@ class UnlockViewModelTest {
         repeat(3) {
             viewModel.onPasswordChanged("wrong")
             viewModel.onSubmitClicked()
-            advanceTimeBy(100)
+            advanceTimeBy(100.milliseconds)
         }
 
         assertTrue(viewModel.uiState.value.isLockedOut)
         assertEquals(1, viewModel.uiState.value.lockoutRemainingSeconds)
 
-        advanceTimeBy(1_500)
+        advanceTimeBy(1_500.milliseconds)
         assertEquals(0, viewModel.uiState.value.lockoutRemainingSeconds)
 
         viewModel.onPasswordChanged("secret")

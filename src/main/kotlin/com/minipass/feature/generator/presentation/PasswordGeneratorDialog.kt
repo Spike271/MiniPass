@@ -4,24 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,10 +23,9 @@ import com.minipass.core.ui.components.DesktopTextField
 import com.minipass.core.ui.icons.MiniPassIcons
 import com.minipass.core.ui.theme.LocalMiniPassPalette
 import com.minipass.feature.vault.domain.model.PasswordStrengthLevel
-import kotlin.math.roundToInt
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PasswordGeneratorDialog(
     onDismiss: () -> Unit,
@@ -50,8 +34,12 @@ fun PasswordGeneratorDialog(
     viewModel: PasswordGeneratorViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = LocalMiniPassPalette.current
-    val sliderState = rememberSliderState(state.options.length.toFloat(), 55, 8f..64f)
+    (val windowBg, val buttonBg, val border, val divider, val focusBorder, val textPrimary) = LocalMiniPassPalette.current
+    val sliderState = rememberSliderState(
+        state.options.length.toFloat(),
+        55,
+        8f..64f
+    )
 
     LaunchedEffect(Unit) {
         viewModel.onRegenerate()
@@ -69,19 +57,19 @@ fun PasswordGeneratorDialog(
     }
 
     val targetColour = when (state.strength.level) {
-        PasswordStrengthLevel.WEAK -> Color(0xFFDC3545)
-        PasswordStrengthLevel.GOOD -> Color(0xFFD9A300)
+        PasswordStrengthLevel.WEAK      -> Color(0xFFDC3545)
+        PasswordStrengthLevel.GOOD      -> Color(0xFFD9A300)
         PasswordStrengthLevel.EXCELLENT -> Color(0xFF28A745)
     }
     val strengthColour by animateColorAsState(targetColour)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.windowBg,
+        containerColor = windowBg,
         title = {
             Text(
                 text = "Password Generator",
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -103,17 +91,23 @@ fun PasswordGeneratorDialog(
                         modifier = Modifier.weight(1f),
                     )
                     Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(palette.buttonBg, RoundedCornerShape(6.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+                        modifier = Modifier.size(34.dp)
+                            .background(
+                                buttonBg,
+                                RoundedCornerShape(6.dp)
+                            )
+                            .border(
+                                1.dp,
+                                border,
+                                RoundedCornerShape(6.dp)
+                            )
                             .clickable(onClick = viewModel::onRegenerate),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = MiniPassIcons.Refresh,
                             contentDescription = "Generate a new password",
-                            tint = palette.textPrimary,
+                            tint = textPrimary,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -126,8 +120,9 @@ fun PasswordGeneratorDialog(
                     LinearProgressIndicator(
                         progress = { state.strength.score / 100f },
                         color = strengthColour,
-                        trackColor = palette.divider,
-                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                        trackColor = divider,
+                        modifier = Modifier.fillMaxWidth()
+                            .height(7.dp),
                     )
                     Text(
                         text = "Strength: ${state.strength.level.label} (${state.strength.entropyBits} bits)",
@@ -140,7 +135,7 @@ fun PasswordGeneratorDialog(
                 Column {
                     Text(
                         text = "Length: ${state.options.length}",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 13.sp,
                     )
                     Slider(
@@ -150,18 +145,34 @@ fun PasswordGeneratorDialog(
                             viewModel.onLengthChanged(value.roundToInt())
                         },
                         colors = SliderDefaults.colors(
-                            thumbColor = palette.focusBorder,
-                            activeTrackColor = palette.focusBorder,
-                            inactiveTrackColor = palette.divider,
+                            thumbColor = focusBorder,
+                            activeTrackColor = focusBorder,
+                            inactiveTrackColor = divider,
                         ),
                     )
                 }
 
                 Column {
-                    OptionCheckRow("A-Z (Uppercase)", state.options.includeUppercase, viewModel::onUppercaseChanged)
-                    OptionCheckRow("a-z (Lowercase)", state.options.includeLowercase, viewModel::onLowercaseChanged)
-                    OptionCheckRow("0-9 (Numbers)", state.options.includeDigits, viewModel::onDigitsChanged)
-                    OptionCheckRow("!@#\$ (Symbols)", state.options.includeSymbols, viewModel::onSymbolsChanged)
+                    OptionCheckRow(
+                        "A-Z (Uppercase)",
+                        state.options.includeUppercase,
+                        viewModel::onUppercaseChanged
+                    )
+                    OptionCheckRow(
+                        "a-z (Lowercase)",
+                        state.options.includeLowercase,
+                        viewModel::onLowercaseChanged
+                    )
+                    OptionCheckRow(
+                        "0-9 (Numbers)",
+                        state.options.includeDigits,
+                        viewModel::onDigitsChanged
+                    )
+                    OptionCheckRow(
+                        "!@#\$ (Symbols)",
+                        state.options.includeSymbols,
+                        viewModel::onSymbolsChanged
+                    )
                     OptionCheckRow(
                         "Exclude ambiguous (0, O, 1, l, I)",
                         state.options.excludeAmbiguous,
@@ -178,7 +189,10 @@ fun PasswordGeneratorDialog(
             )
         },
         dismissButton = {
-            DesktopDialogButton(text = "Cancel", onClick = onDismiss)
+            DesktopDialogButton(
+                text = "Cancel",
+                onClick = onDismiss
+            )
         },
     )
 }
@@ -189,21 +203,24 @@ private fun OptionCheckRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val border, val focusBorder, val textPrimary) = LocalMiniPassPalette.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .clickable { onCheckedChange(!checked) },
     ) {
         Checkbox(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = CheckboxDefaults.colors(
-                checkedColor = palette.focusBorder,
-                uncheckedColor = palette.border,
+                checkedColor = focusBorder,
+                uncheckedColor = border,
             ),
         )
-        Text(text = label, color = palette.textPrimary, fontSize = 13.sp)
+        Text(
+            text = label,
+            color = textPrimary,
+            fontSize = 13.sp
+        )
     }
 }

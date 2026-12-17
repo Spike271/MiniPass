@@ -7,11 +7,11 @@ import java.nio.file.Path
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface UnlockResult {
-    data object Success : UnlockResult
-    data class WrongPassword(val lockoutSeconds: Int) : UnlockResult
-    data object VaultNotFound : UnlockResult
-    data class CorruptedVault(val reason: String) : UnlockResult
-    data class IoError(val reason: String) : UnlockResult
+    data object Success: UnlockResult
+    data class WrongPassword(val lockoutSeconds: Int): UnlockResult
+    data object VaultNotFound: UnlockResult
+    data class CorruptedVault(val reason: String): UnlockResult
+    data class IoError(val reason: String): UnlockResult
 }
 
 interface VaultRepository {

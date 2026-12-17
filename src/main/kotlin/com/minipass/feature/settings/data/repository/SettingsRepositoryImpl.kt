@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 class SettingsRepositoryImpl(
     private val dataStore: SettingsDataStore,
-) : SettingsRepository {
+): SettingsRepository {
     override fun observeTheme(): Flow<ThemePreference> = dataStore.themePreference
     override suspend fun setTheme(preference: ThemePreference) = dataStore.setTheme(preference)
 

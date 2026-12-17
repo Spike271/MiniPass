@@ -87,7 +87,7 @@ class CryptoEngineTest {
 
     @Test
     fun entropyStrengthRanksLongLowercaseAboveShortMixed() {
-        val longLower = engine.evaluateStrength(
+        (val level, val entropyBits) = engine.evaluateStrength(
             PasswordOptions(
                 length = 24,
                 includeUppercase = false,
@@ -96,7 +96,7 @@ class CryptoEngineTest {
                 includeSymbols = false,
             ),
         )
-        val shortMixed = engine.evaluateStrength(
+        (val level1 = level, val entropyBits1 = entropyBits) = engine.evaluateStrength(
             PasswordOptions(
                 length = 12,
                 includeUppercase = true,
@@ -105,9 +105,13 @@ class CryptoEngineTest {
                 includeSymbols = true,
             ),
         )
-        assertTrue(longLower.entropyBits > shortMixed.entropyBits)
-        assertEquals(PasswordStrengthLevel.EXCELLENT, longLower.level)
-        assertEquals(PasswordStrengthLevel.GOOD, shortMixed.level)
+        assertTrue(entropyBits > entropyBits1)
+        assertEquals(PasswordStrengthLevel.EXCELLENT,
+                     level
+        )
+        assertEquals(PasswordStrengthLevel.GOOD,
+                     level1
+        )
 
         val weakTyped = engine.evaluatePasswordStrength("aaaaaaaaaaaa")
         assertEquals(PasswordStrengthLevel.WEAK, weakTyped.level)

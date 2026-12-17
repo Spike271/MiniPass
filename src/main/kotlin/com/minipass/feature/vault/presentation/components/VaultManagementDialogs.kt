@@ -69,7 +69,7 @@ fun VaultSettingsDialog(
     onImportPlaintextJson: (Path) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val canvasBg, val readOnlyBg, val buttonBg, val border, val divider, val focusBorder, val textPrimary, val textMuted, val danger, val addIcon, val editIcon) = LocalMiniPassPalette.current
     var newCategoryName by remember { mutableStateOf("") }
     var editingCategoryId by remember { mutableStateOf<Int?>(null) }
     var editingCategoryName by remember { mutableStateOf("") }
@@ -77,11 +77,11 @@ fun VaultSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.windowBg,
+        containerColor = windowBg,
         title = {
             Text(
                 text = "Vault & Settings",
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -127,18 +127,18 @@ fun VaultSettingsDialog(
                         checked = closeToTray,
                         onCheckedChange = onSelectCloseToTray,
                         colors = CheckboxDefaults.colors(
-                            checkedColor = palette.focusBorder,
-                            uncheckedColor = palette.border,
+                            checkedColor = focusBorder,
+                            uncheckedColor = border,
                         ),
                     )
                     Text(
                         text = "Close to System Tray (keep vault unlocked until auto-lock)",
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 13.5.sp,
                     )
                 }
 
-                HorizontalDivider(color = palette.divider)
+                HorizontalDivider(color = divider)
 
                 SectionLabel("Security & Backup")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,23 +169,24 @@ fun VaultSettingsDialog(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(text = "Vault Location:", color = palette.textMuted, fontSize = 12.sp)
+                    Text(text = "Vault Location:", color = textMuted, fontSize = 12.sp)
                     Text(
                         text = vaultPathDisplay,
-                        color = palette.textPrimary,
+                        color = textPrimary,
                         fontSize = 13.sp,
                         fontFamily = MiniPassMonoFontFamily,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(palette.readOnlyBg, RoundedCornerShape(6.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+                            .background(readOnlyBg, RoundedCornerShape(6.dp))
+                            .border(1.dp,
+                                    border, RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
 
-                HorizontalDivider(color = palette.divider)
+                HorizontalDivider(color = divider)
 
                 SectionLabel("Categories")
                 Row(
@@ -202,8 +203,9 @@ fun VaultSettingsDialog(
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .background(palette.buttonBg, RoundedCornerShape(6.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+                            .background(buttonBg, RoundedCornerShape(6.dp))
+                            .border(1.dp,
+                                    border, RoundedCornerShape(6.dp))
                             .clickable {
                                 if (newCategoryName.isNotBlank()) {
                                     onAddCategory(newCategoryName)
@@ -215,19 +217,20 @@ fun VaultSettingsDialog(
                         Icon(
                             imageVector = MiniPassIcons.Add,
                             contentDescription = "Add category",
-                            tint = palette.addIcon,
+                            tint = addIcon,
                             modifier = Modifier.size(16.dp),
                         )
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    categories.forEach { cat ->
-                        val isEditing = editingCategoryId == cat.id
+                    categories.forEach { (val id, val name) ->
+                        val isEditing = editingCategoryId == id
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(palette.canvasBg, RoundedCornerShape(3.dp))
-                                .border(1.dp, palette.divider, RoundedCornerShape(3.dp))
+                                .background(canvasBg, RoundedCornerShape(3.dp))
+                                .border(1.dp,
+                                        divider, RoundedCornerShape(3.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -244,7 +247,7 @@ fun VaultSettingsDialog(
                                         .size(22.dp)
                                         .clickable {
                                             if (editingCategoryName.isNotBlank()) {
-                                                onRenameCategory(cat.id, editingCategoryName)
+                                                onRenameCategory(id, editingCategoryName)
                                             }
                                             editingCategoryId = null
                                         },
@@ -253,7 +256,7 @@ fun VaultSettingsDialog(
                                     Icon(
                                         imageVector = MiniPassIcons.Check,
                                         contentDescription = "Save rename",
-                                        tint = palette.focusBorder,
+                                        tint = focusBorder,
                                         modifier = Modifier.size(15.dp),
                                     )
                                 }
@@ -266,14 +269,14 @@ fun VaultSettingsDialog(
                                     Icon(
                                         imageVector = MiniPassIcons.Close,
                                         contentDescription = "Cancel rename",
-                                        tint = palette.textMuted,
+                                        tint = textMuted,
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }
                             } else {
                                 Text(
-                                    text = cat.name,
-                                    color = palette.textPrimary,
+                                    text = name,
+                                    color = textPrimary,
                                     fontSize = 12.5.sp,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -281,15 +284,15 @@ fun VaultSettingsDialog(
                                     modifier = Modifier
                                         .size(22.dp)
                                         .clickable {
-                                            editingCategoryId = cat.id
-                                            editingCategoryName = cat.name
+                                            editingCategoryId = id
+                                            editingCategoryName = name
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = MiniPassIcons.Edit,
-                                        contentDescription = "Rename ${cat.name}",
-                                        tint = palette.editIcon,
+                                        contentDescription = "Rename $name",
+                                        tint = editIcon,
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }
@@ -297,13 +300,13 @@ fun VaultSettingsDialog(
                                     Box(
                                         modifier = Modifier
                                             .size(22.dp)
-                                            .clickable { onDeleteCategory(cat.id) },
+                                            .clickable { onDeleteCategory(id) },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = MiniPassIcons.Delete,
-                                            contentDescription = "Delete ${cat.name}",
-                                            tint = palette.danger,
+                                            contentDescription = "Delete $name",
+                                            tint = danger,
                                             modifier = Modifier.size(15.dp),
                                         )
                                     }
@@ -322,12 +325,12 @@ fun VaultSettingsDialog(
     if (showPlaintextExportWarning) {
         AlertDialog(
             onDismissRequest = { showPlaintextExportWarning = false },
-            containerColor = palette.windowBg,
-            title = { Text("Export Unencrypted JSON?", color = palette.danger, fontSize = 15.sp) },
+            containerColor = windowBg,
+            title = { Text("Export Unencrypted JSON?", color = danger, fontSize = 15.sp) },
             text = {
                 Text(
                     text = "Plaintext JSON contains ALL your passwords unencrypted. Only use this for migration and securely delete the file afterwards.",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             },
@@ -360,14 +363,14 @@ fun ChangeMasterPasswordDialog(
     onSubmit: (current: String, next: String, confirm: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val divider, val textPrimary, val textMuted, val danger) = LocalMiniPassPalette.current
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
 
-    val strength = remember(next) { onEvaluateStrength(next) }
-    val targetColour = when (strength.level) {
+    (val score, val level, val entropyBits) = remember(next) { onEvaluateStrength(next) }
+    val targetColour = when (level) {
         PasswordStrengthLevel.WEAK -> Color(0xFFDC3545)
         PasswordStrengthLevel.GOOD -> Color(0xFFD9A300)
         PasswordStrengthLevel.EXCELLENT -> Color(0xFF28A745)
@@ -376,18 +379,18 @@ fun ChangeMasterPasswordDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        containerColor = palette.windowBg,
+        containerColor = windowBg,
         title = {
             Text(
                 text = "Change Master Password",
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Current Master Password:", color = palette.textPrimary, fontSize = 12.5.sp)
+                Text("Current Master Password:", color = textPrimary, fontSize = 12.5.sp)
                 DesktopPasswordField(
                     value = current,
                     onValueChange = { current = it },
@@ -401,7 +404,7 @@ fun ChangeMasterPasswordDialog(
                             Icon(
                                 imageVector = if (visible) MiniPassIcons.VisibilityOff else MiniPassIcons.Visibility,
                                 contentDescription = "Toggle visibility",
-                                tint = palette.textMuted,
+                                tint = textMuted,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -409,7 +412,7 @@ fun ChangeMasterPasswordDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Text("New Master Password:", color = palette.textPrimary, fontSize = 12.5.sp)
+                Text("New Master Password:", color = textPrimary, fontSize = 12.5.sp)
                 DesktopPasswordField(
                     value = next,
                     onValueChange = { next = it },
@@ -424,20 +427,20 @@ fun ChangeMasterPasswordDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LinearProgressIndicator(
-                            progress = { strength.score / 100f },
+                            progress = { score / 100f },
                             color = strengthColour,
-                            trackColor = palette.divider,
+                            trackColor = divider,
                             modifier = Modifier.weight(1f).height(4.dp),
                         )
                         Text(
-                            text = "${strength.level.label} (${strength.entropyBits}b)",
+                            text = "${level.label} (${entropyBits}b)",
                             color = strengthColour,
                             fontSize = 11.sp,
                         )
                     }
                 }
 
-                Text("Confirm New Password:", color = palette.textPrimary, fontSize = 12.5.sp)
+                Text("Confirm New Password:", color = textPrimary, fontSize = 12.5.sp)
                 DesktopPasswordField(
                     value = confirm,
                     onValueChange = { confirm = it },
@@ -447,7 +450,7 @@ fun ChangeMasterPasswordDialog(
                 )
 
                 errorMessage?.let { err ->
-                    Text(text = err, color = palette.danger, fontSize = 12.sp)
+                    Text(text = err, color = danger, fontSize = 12.sp)
                 }
             }
         },
@@ -482,19 +485,19 @@ private fun OptionChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val rowSelectedBg, val border, val focusBorder, val textPrimary) = LocalMiniPassPalette.current
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
-            .background(if (selected) palette.rowSelectedBg else palette.buttonBg, shape)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) palette.focusBorder else palette.border, shape)
+            .background(if (selected) rowSelectedBg else buttonBg, shape)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) focusBorder else border, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = palette.textPrimary,
+            color = textPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
         )

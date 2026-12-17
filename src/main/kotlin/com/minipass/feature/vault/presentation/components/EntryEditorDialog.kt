@@ -54,7 +54,7 @@ fun EntryEditorDialog(
     onSave: (EntryDraft) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val inputBg, val buttonBg, val border, val divider, val textPrimary, val textMuted, val danger) = LocalMiniPassPalette.current
     val labelWidth = 74.dp
 
     var categoryId by remember(initialDraft) { mutableStateOf(initialDraft.categoryId) }
@@ -83,8 +83,8 @@ fun EntryEditorDialog(
         }
     }
 
-    val strength = remember(password) { onEvaluateStrength(password) }
-    val targetStrengthColour = when (strength.level) {
+    (val score, val level, val entropyBits) = remember(password) { onEvaluateStrength(password) }
+    val targetStrengthColour = when (level) {
         PasswordStrengthLevel.WEAK -> Color(0xFFDC3545)
         PasswordStrengthLevel.GOOD -> Color(0xFFD9A300)
         PasswordStrengthLevel.EXCELLENT -> Color(0xFF28A745)
@@ -97,11 +97,11 @@ fun EntryEditorDialog(
 
     AlertDialog(
         onDismissRequest = requestClose,
-        containerColor = palette.windowBg,
+        containerColor = windowBg,
         title = {
             Text(
                 text = if (initialDraft.id == null) "Add New Entry" else "Edit Entry",
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -117,31 +117,32 @@ fun EntryEditorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(30.dp)
-                                .background(palette.inputBg, RoundedCornerShape(2.dp))
-                                .border(1.dp, palette.border, RoundedCornerShape(2.dp))
+                                .background(inputBg, RoundedCornerShape(2.dp))
+                                .border(1.dp,
+                                        border, RoundedCornerShape(2.dp))
                                 .clickable { categoryMenuExpanded = true }
                                 .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(selectedCategoryName, color = palette.textPrimary, fontSize = 13.sp)
+                            Text(selectedCategoryName, color = textPrimary, fontSize = 13.sp)
                             Icon(
                                 imageVector = MiniPassIcons.ArrowDropDown,
                                 contentDescription = "Select category",
-                                tint = palette.textMuted,
+                                tint = textMuted,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                         DropdownMenu(
                             expanded = categoryMenuExpanded,
                             onDismissRequest = { categoryMenuExpanded = false },
-                            containerColor = palette.buttonBg,
+                            containerColor = buttonBg,
                         ) {
-                            categories.forEach { category ->
+                            categories.forEach { (val id, val name) ->
                                 DropdownMenuItem(
-                                    text = { Text(category.name, color = palette.textPrimary, fontSize = 13.sp) },
+                                    text = { Text(name, color = textPrimary, fontSize = 13.sp) },
                                     onClick = {
-                                        categoryId = category.id
+                                        categoryId = id
                                         categoryMenuExpanded = false
                                     },
                                 )
@@ -207,13 +208,13 @@ fun EntryEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 LinearProgressIndicator(
-                                    progress = { strength.score / 100f },
+                                    progress = { score / 100f },
                                     color = strengthColour,
-                                    trackColor = palette.divider,
+                                    trackColor = divider,
                                     modifier = Modifier.weight(1f).height(4.dp),
                                 )
                                 Text(
-                                    text = "${strength.level.label} (${strength.entropyBits}b)",
+                                    text = "${level.label} (${entropyBits}b)",
                                     color = strengthColour,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
@@ -245,7 +246,7 @@ fun EntryEditorDialog(
                 displayedError?.let { error ->
                     Text(
                         text = error,
-                        color = palette.danger,
+                        color = danger,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(start = labelWidth + 8.dp),
                     )
@@ -283,12 +284,12 @@ fun EntryEditorDialog(
     if (showDiscardConfirm) {
         AlertDialog(
             onDismissRequest = { showDiscardConfirm = false },
-            containerColor = palette.windowBg,
-            title = { Text("Discard Unsaved Changes?", color = palette.textPrimary, fontSize = 15.sp) },
+            containerColor = windowBg,
+            title = { Text("Discard Unsaved Changes?", color = textPrimary, fontSize = 15.sp) },
             text = {
                 Text(
                     text = "You have unsaved changes in this entry. Discard them?",
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = 13.sp,
                 )
             },
@@ -346,19 +347,20 @@ private fun CompactIconSquare(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val border, val textPrimary) = LocalMiniPassPalette.current
     Box(
         modifier = Modifier
             .size(32.dp)
-            .background(palette.buttonBg, RoundedCornerShape(6.dp))
-            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+            .background(buttonBg, RoundedCornerShape(6.dp))
+            .border(1.dp,
+                    border, RoundedCornerShape(6.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = palette.textPrimary,
+            tint = textPrimary,
             modifier = Modifier.size(16.dp),
         )
     }

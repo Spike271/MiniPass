@@ -76,26 +76,26 @@ fun DesktopToolbarButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val buttonHoverBg, val border, val focusBorder, val primaryBg, val primaryHoverBg, val onPrimary, val textPrimary) = LocalMiniPassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(8.dp)
     val bg = when {
-        isPrimary && !enabled -> palette.primaryBg.copy(alpha = 0.55f)
-        isPrimary && hovered -> palette.primaryHoverBg
-        isPrimary -> palette.primaryBg
-        !enabled -> palette.buttonBg.copy(alpha = 0.6f)
-        hovered -> palette.buttonHoverBg
-        else -> palette.buttonBg
+        isPrimary && !enabled -> primaryBg.copy(alpha = 0.55f)
+        isPrimary && hovered -> primaryHoverBg
+        isPrimary -> primaryBg
+        !enabled -> buttonBg.copy(alpha = 0.6f)
+        hovered -> buttonHoverBg
+        else -> buttonBg
     }
     val borderColour = when {
         isPrimary -> Color.Transparent
-        highlighted && enabled -> palette.focusBorder
-        else -> palette.border
+        highlighted && enabled -> focusBorder
+        else -> border
     }
     val borderWidth = if (highlighted && enabled && !isPrimary) 1.5.dp else 1.dp
-    val effectiveIconTint = if (isPrimary) palette.onPrimary else iconTint
-    val effectiveTextColor = if (isPrimary) palette.onPrimary else palette.textPrimary
+    val effectiveIconTint = if (isPrimary) onPrimary else iconTint
+    val effectiveTextColor = if (isPrimary) onPrimary else textPrimary
 
     Row(
         modifier = modifier
@@ -139,28 +139,28 @@ fun DesktopDialogButton(
     fontFamily: FontFamily = MiniPassFontFamily,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val buttonBg, val buttonHoverBg, val border, val primaryBg, val primaryHoverBg, val onPrimary, val textPrimary, val danger) = LocalMiniPassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(8.dp)
     val bg = when {
-        isPrimary && !enabled -> palette.primaryBg.copy(alpha = 0.55f)
-        isPrimary && hovered -> palette.primaryHoverBg
-        isPrimary -> palette.primaryBg
-        !enabled -> palette.buttonBg.copy(alpha = 0.6f)
-        hovered -> palette.buttonHoverBg
-        else -> palette.buttonBg
+        isPrimary && !enabled -> primaryBg.copy(alpha = 0.55f)
+        isPrimary && hovered -> primaryHoverBg
+        isPrimary -> primaryBg
+        !enabled -> buttonBg.copy(alpha = 0.6f)
+        hovered -> buttonHoverBg
+        else -> buttonBg
     }
     val borderColour = when {
         isPrimary -> Color.Transparent
-        isDanger && enabled -> palette.danger
-        else -> palette.border
+        isDanger && enabled -> danger
+        else -> border
     }
     val borderWidth = if (isDanger && enabled && !isPrimary) 1.5.dp else 1.dp
     val textColor = when {
-        isPrimary -> palette.onPrimary
-        isDanger -> palette.danger
-        else -> palette.textPrimary
+        isPrimary -> onPrimary
+        isDanger -> danger
+        else -> textPrimary
     }
 
     Box(
@@ -202,11 +202,11 @@ fun DesktopTextField(
     leading: (@Composable RowScope.() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val inputBg, val readOnlyBg, val border, val focusBorder, val textPrimary, val textMuted) = LocalMiniPassPalette.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(cornerRadius)
-    val bg = if (readOnly) palette.readOnlyBg else palette.inputBg
-    val borderColour = if (focused && !readOnly && enabled) palette.focusBorder else palette.border
+    val bg = if (readOnly) readOnlyBg else inputBg
+    val borderColour = if (focused && !readOnly && enabled) focusBorder else border
     val borderWidth = if (focused && !readOnly && enabled) 1.5.dp else 1.dp
 
     val state = rememberTextFieldState(initialText = value)
@@ -245,7 +245,7 @@ fun DesktopTextField(
             if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
                 Text(
                     text = placeholder,
-                    color = palette.textMuted,
+                    color = textMuted,
                     fontSize = 13.sp,
                 )
             }
@@ -255,13 +255,13 @@ fun DesktopTextField(
                 enabled = enabled,
                 lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
                 textStyle = TextStyle(
-                    color = palette.textPrimary,
+                    color = textPrimary,
                     fontSize = if (monospace) 13.sp else 14.sp,
                     fontFamily = if (monospace) MiniPassMonoFontFamily else MiniPassFontFamily,
                     fontWeight = FontWeight.Normal,
                     textAlign = textAlign,
                 ),
-                cursorBrush = SolidColor(palette.textPrimary),
+                cursorBrush = SolidColor(textPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused },
@@ -289,13 +289,13 @@ fun DesktopPasswordField(
     onSubmit: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val inputBg, val border, val focusBorder, val textPrimary, val danger) = LocalMiniPassPalette.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(cornerRadius)
     val borderColour = when {
-        isError -> palette.danger
-        focused && enabled -> palette.focusBorder
-        else -> palette.border
+        isError -> danger
+        focused && enabled -> focusBorder
+        else -> border
     }
     val borderWidth = if ((focused || isError) && enabled) 1.5.dp else 1.dp
 
@@ -319,7 +319,7 @@ fun DesktopPasswordField(
     Row(
         modifier = modifier
             .height(minHeight)
-            .background(palette.inputBg, shape)
+            .background(inputBg, shape)
             .border(borderWidth, borderColour, shape)
             .padding(start = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -333,12 +333,12 @@ fun DesktopPasswordField(
                 TextObfuscationMode.Hidden
             },
             textStyle = TextStyle(
-                color = palette.textPrimary,
+                color = textPrimary,
                 fontSize = fontSize,
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
             ),
-            cursorBrush = SolidColor(palette.textPrimary),
+            cursorBrush = SolidColor(textPrimary),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
@@ -360,24 +360,25 @@ fun TitledBorderBox(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val palette = LocalMiniPassPalette.current
+    (val windowBg, val border, val textPrimary) = LocalMiniPassPalette.current
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 8.dp)
-                .border(1.dp, palette.border, RoundedCornerShape(2.dp))
+                .border(1.dp,
+                        border, RoundedCornerShape(2.dp))
                 .padding(top = 14.dp, start = 14.dp, end = 14.dp, bottom = 14.dp),
         ) {
             content()
         }
         Text(
             text = title,
-            color = palette.textPrimary,
+            color = textPrimary,
             fontSize = 13.sp,
             modifier = Modifier
                 .padding(start = 8.dp)
-                .background(palette.windowBg)
+                .background(windowBg)
                 .padding(horizontal = 4.dp),
         )
     }

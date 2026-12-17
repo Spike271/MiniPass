@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class SortColumn {
     TITLE,
@@ -94,12 +95,12 @@ class VaultViewModel(
                 settingsRepository.observeCloseToTray(),
             ) { entries, categories, theme, autoLock, closeToTray ->
                 CombinedVaultData(entries, categories, theme, autoLock, closeToTray)
-            }.collect { data ->
-                val activeCount = data.entries.count { !it.isTrashed }
-                val trashCount = data.entries.count { it.isTrashed }
+            }.collect { (val entries, val categories, val theme, val autoLock, val closeToTray) ->
+                val activeCount = entries.count { !it.isTrashed }
+                val trashCount = entries.count { it.isTrashed }
                 _uiState.update { current ->
                     val filtered = applyFiltersAndSort(
-                        entries = data.entries,
+                        entries = entries,
                         showingTrash = current.showingTrash,
                         query = current.searchQuery,
                         categoryId = current.selectedCategoryId,
@@ -110,22 +111,22 @@ class VaultViewModel(
                         filtered.any { it.id == id }
                     }
                     val stillValidCategoryFilter = current.selectedCategoryId?.takeIf { cid ->
-                        data.categories.any { it.id == cid }
+                        categories.any { it.id == cid }
                     }
                     val prunedRevealed = current.revealedPasswords.filterKeys { id ->
-                        data.entries.any { it.id == id && !it.isTrashed }
+                        entries.any { it.id == id && !it.isTrashed }
                     }
                     current.copy(
-                        entries = data.entries,
+                        entries = entries,
                         filteredEntries = filtered,
-                        categories = data.categories,
+                        categories = categories,
                         trashedCount = trashCount,
                         selectedEntryId = stillValidSelection,
                         selectedCategoryId = stillValidCategoryFilter,
                         revealedPasswords = prunedRevealed,
-                        themePreference = data.theme,
-                        autoLockTimeout = data.autoLock,
-                        closeToTray = data.closeToTray,
+                        themePreference = theme,
+                        autoLockTimeout = autoLock,
+                        closeToTray = closeToTray,
                         statusMessage = if (current.showingTrash) {
                             "Trash: $trashCount item${if (trashCount == 1) "" else "s"}"
                         } else {
@@ -133,7 +134,7 @@ class VaultViewModel(
                         },
                     )
                 }
-                ensureAutoLockTicker(data.autoLock)
+                ensureAutoLockTicker(autoLock)
             }
         }
     }
@@ -389,7 +390,7 @@ class VaultViewModel(
                         it.copy(
                             isLoading = false,
                             editorDraft = null,
-                            showingTrash = if (!isEdit) false else it.showingTrash,
+                            showingTrash = isEdit && it.showingTrash,
                             revealedPasswords = if (draft.id != null) {
                                 it.revealedPasswords - draft.id
                             } else {
@@ -481,14 +482,14 @@ class VaultViewModel(
 
     fun onConfirmPermanentDelete() {
         onUserActivity()
-        val target = _uiState.value.pendingPermanentDeleteEntry ?: return
+        (val id, val title) = _uiState.value.pendingPermanentDeleteEntry ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(pendingPermanentDeleteEntry = null, isLoading = true) }
-            vaultRepository.deleteEntryPermanently(target.id).fold(
+            vaultRepository.deleteEntryPermanently(id).fold(
                 onSuccess = {
-                    revealHideJobs.remove(target.id)?.cancel()
+                    revealHideJobs.remove(id)?.cancel()
                     _uiState.update { it.copy(isLoading = false) }
-                    setStatus("Permanently deleted '${target.title}'.")
+                    setStatus("Permanently deleted '$title'.")
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -609,7 +610,7 @@ class VaultViewModel(
             _uiState.update { it.copy(revealedPasswords = it.revealedPasswords + (entry.id to password)) }
             revealHideJobs.remove(entry.id)?.cancel()
             revealHideJobs[entry.id] = viewModelScope.launch {
-                delay(REVEAL_AUTO_HIDE_MILLIS)
+                delay(REVEAL_AUTO_HIDE_MILLIS.milliseconds)
                 _uiState.update { it.copy(revealedPasswords = it.revealedPasswords - entry.id) }
                 revealHideJobs.remove(entry.id)
             }
@@ -786,7 +787,7 @@ class VaultViewModel(
         if (autoLockTickerJob?.isActive == true) return
         autoLockTickerJob = viewModelScope.launch {
             while (isActive) {
-                delay(AUTO_LOCK_CHECK_INTERVAL_MILLIS)
+                delay(AUTO_LOCK_CHECK_INTERVAL_MILLIS.milliseconds)
                 if (checkAutoLockNow()) break
             }
         }
