@@ -1,0 +1,72 @@
+name: Building
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            installer_task: packageMsi
+            artifact_glob: build/compose/binaries/main/msi/*.msi
+            smoke_cmd: build\compose\binaries\main\app\MiniPass\MiniPass.exe --smoke-test
+            platform_label: windows-x64
+          - os: ubuntu-latest
+            installer_task: packageDeb
+            artifact_glob: build/compose/binaries/main/deb/*.deb
+            smoke_cmd: ./build/compose/binaries/main/app/MiniPass/bin/MiniPass --smoke-test
+            platform_label: linux-x64
+          - os: macos-latest
+            installer_task: packageDmg
+            artifact_glob: build/compose/binaries/main/dmg/*.dmg
+            smoke_cmd: ./build/compose/binaries/main/app/MiniPass.app/Contents/MacOS/MiniPass --smoke-test
+            platform_label: macos-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit & vault tests
+        run: ./gradlew test
+
+      - name: Build distributable & smoke-test trimmed jlink runtime
+        run: |
+          ./gradlew createDistributable
+          ${{ matrix.smoke_cmd }}
+
+      - name: Package native installer (${{ matrix.installer_task }})
+        run: ./gradlew ${{ matrix.installer_task }}
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          mkdir -p dist-artifacts
+          cp ${{ matrix.artifact_glob }} dist-artifacts/
+          (cd dist-artifacts && sha256sum * > SHA256SUMS-${{ matrix.platform_label }}.txt)
+          cat dist-artifacts/SHA256SUMS-${{ matrix.platform_label }}.txt
+
+      - name: Upload Native Installer Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniPass-${{ matrix.platform_label }}
+          path: dist-artifacts/*
+          if-no-files-found: error
